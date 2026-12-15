@@ -45,6 +45,19 @@ function getTextColorForBg(bg) {
 }
 
 // ============================================
+// HELPER ROTAZIONE (nuovo)
+// ============================================
+// Mostra il pulsante Ruota quando siamo in modalità Allenamento
+function updateRotateButton() {
+  if (!window.GymRotate) return;
+  if (currentMode === 'train' && attiva !== null) {
+    window.GymRotate.enable();
+  } else {
+    window.GymRotate.disable();
+  }
+}
+
+// ============================================
 // MARKER DROPDOWN
 // ============================================
 function renderMarkerDropdown() {
@@ -127,6 +140,7 @@ async function init() {
 function renderHome() {
   toolbar(false);
   mobileInsertToolbar(false);
+  updateRotateButton();
 
   const app = document.getElementById("app");
   app.innerHTML = `
@@ -200,6 +214,7 @@ function setMode(mode) {
   currentMode = mode;
   updateModeUI();
   updateMobileModeUI();
+  updateRotateButton();
 
   const checkDX = document.getElementById('checkDX');
   const checkSX = document.getElementById('checkSX');
@@ -252,6 +267,7 @@ function updateMobileModeUI() {
 function renderEsercizi() {
   toolbar(false);
   mobileInsertToolbar(false);
+  updateRotateButton();
 
   const listaFiltrata = filtroMuscolo === 'Tutti'
     ? catalogo
@@ -312,6 +328,7 @@ function renderEsercizioCard(e, selezionabile) {
 function renderDettaglioEsercizio(id) {
   toolbar(false);
   mobileInsertToolbar(false);
+  updateRotateButton();
 
   const ex = catalogo.find(e => e.id === id);
   if (!ex) { renderEsercizi(); return; }
@@ -553,8 +570,6 @@ function aggiungiEsercizioLibero() {
 // ============================================
 // HELPER BLOCCO ESERCIZIO
 // ============================================
-// Restituisce il nome visualizzato di un blocco esercizio
-// (dal catalogo se ha esercizioId, altrimenti dal campo nome)
 function getNomeBloccoEsercizio(b) {
   if (b.esercizioId) {
     const ex = catalogo.find(e => e.id === b.esercizioId);
@@ -613,6 +628,7 @@ function getS() {
 function renderScheda() {
   toolbar(true);
   mobileInsertToolbar(true);
+  updateRotateButton();
   const s = getS();
 
   if (!s) { renderHome(); return; }
@@ -709,7 +725,6 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
       rows += `<tr>`;
 
       if (r === 0) {
-        // Se dal catalogo: nome read-only. Se libero: editabile in edit mode.
         const nomeDisabilitato = !isEditMode || isCatalogExercise;
         const nomeOninput = isCatalogExercise ? '' : `oninput="updateField(${i}, 'nome', this.value)"`;
         rows += `<td rowspan="${numRows}" class="col-esercizio">
@@ -987,6 +1002,7 @@ function rename(v) {
 function elencoSchede() {
   toolbar(false);
   mobileInsertToolbar(false);
+  updateRotateButton();
 
   app.innerHTML = `
     <div style="padding:20px;">
@@ -1130,7 +1146,7 @@ function exportPDF() {
   const printWindow = window.open('', '_blank');
   printWindow.document.write(htmlContent);
   printWindow.document.close();
-  printWindow.onload = function() { printWindow.print(); };
+  printWindow.onload = function () { printWindow.print(); };
 }
 
 // ============================================
