@@ -1248,4 +1248,67 @@ input.rec-input {
 .rec-menu div:active {
   background: #2a4a7a !important;
 }
+/* ============================================
+   FOTO START / PEAK - FORM ESERCIZIO
+   ============================================ */
+.foto-section {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  background: var(--card-bg);
+}
+
+.foto-section legend {
+  color: var(--text-light);
+  font-weight: bold;
+  padding: 0 6px;
+  font-size: 14px;
+}
+
+.foto-section label {
+  display: block;
+  margin: 8px 0;
+  color: var(--text-light);
+  font-size: 13px;
+}
+
+/* ============================================
+   ANIMAZIONE START/PEAK NEL DETTAGLIO ESERCIZIO
+   ============================================ */
+.dettaglio-foto-anim {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #000;
+  border-radius: 8px;
+}
+
+.dettaglio-foto-anim img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.15s linear;
+}
+
+.dettaglio-foto-anim .foto-anim-start {
+  opacity: 1;
+}
+
+.dettaglio-foto-anim .foto-anim-peak {
+  opacity: 0;
+}
+
+.dettaglio-foto-anim.show-peak .foto-anim-start {
+  opacity: 0;
+}
+
+.dettaglio-foto-anim.show-peak .foto-anim-peak {
+  opacity: 1;
+}
 }

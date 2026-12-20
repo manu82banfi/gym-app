@@ -44,6 +44,13 @@ function getTextColorForBg(bg) {
   return lum > 0.6 ? '#000' : '#fff';
 }
 
+// Restituisce l'immagine "principale" per la card/griglia:
+// preferisce fotoStart, poi foto (legacy), poi fotoPeak.
+function getFotoPrincipale(ex) {
+  if (!ex) return '';
+  return ex.fotoStart || ex.foto || ex.fotoPeak || '';
+}
+
 // ============================================
 // MARKER DROPDOWN
 // ============================================
@@ -223,8 +230,11 @@ function updateModeUI() {
   if (currentMode === 'read') {
     buttons.forEach(btn => {
       const text = btn.textContent;
-      // In lettura sono abilitati solo Home, Esercizi, Elenco
-      btn.disabled = !(text.includes('Home') || text.includes('Esercizi') || text.includes('Elenco'));
+      if (!(text.includes('Home') || text.includes('Esercizi') || text.includes('Elenco'))) {
+        btn.disabled = true;
+      } else {
+        btn.disabled = false;
+      }
     });
     toolbar(false);
   } else if (currentMode === 'edit') {
@@ -284,6 +294,7 @@ function setFiltroMuscolo(m) {
 }
 
 // Card esercizio riutilizzabile (selezionabile = onclick aggiunge alla scheda)
+// Usa l'immagine STATICA principale (getFotoPrincipale), niente animazione.
 function renderEsercizioCard(e, selezionabile) {
   const colore = MUSCOLI_COLORI[e.muscolo] || '#666';
   const textColor = getTextColorForBg(colore);
@@ -291,13 +302,14 @@ function renderEsercizioCard(e, selezionabile) {
     ? `onclick="mostraSceltaRighe('${e.id}')"`
     : `onclick="renderDettaglioEsercizio('${e.id}')"`;
 
-  const thumb = e.foto
-    ? `<img src="${escapeHtml(e.foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(e.muscolo)}</span>'">`
+  const foto = getFotoPrincipale(e);
+  const thumb = foto
+    ? `<img src="${escapeHtml(foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(e.muscolo)}</span>'">`
     : `<span>${escapeHtml(e.muscolo)}</span>`;
 
   return `
     <div class="esercizio-card ${selezionabile ? 'selezionabile' : ''}" ${onclick}>
-      <div class="esercizio-thumb ${e.foto ? '' : 'no-img'}">${thumb}</div>
+      <div class="esercizio-thumb ${foto ? '' : 'no-img'}">${thumb}</div>
       <div class="esercizio-card-body">
         <div class="esercizio-nome">${escapeHtml(e.nome)}</div>
         <span class="muscolo-badge" style="background:${colore}; color:${textColor}">${escapeHtml(e.muscolo)}</span>
@@ -307,7 +319,7 @@ function renderEsercizioCard(e, selezionabile) {
 }
 
 // ============================================
-// DETTAGLIO ESERCIZIO
+// DETTAGLIO ESERCIZIO (con animazione loop START/PEAK)
 // ============================================
 function renderDettaglioEsercizio(id) {
   toolbar(false);
@@ -318,9 +330,27 @@ function renderDettaglioEsercizio(id) {
 
   const colore = MUSCOLI_COLORI[ex.muscolo] || '#666';
   const textColor = getTextColorForBg(colore);
-  const fotoHtml = ex.foto
-    ? `<img class="dettaglio-foto" src="${escapeHtml(ex.foto)}" alt="${escapeHtml(ex.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(ex.muscolo)}</span>'">`
-    : `<div class="dettaglio-foto no-img"><span>${escapeHtml(ex.muscolo)}</span></div>`;
+
+  // Costruiamo l'HTML della foto: se ci sono start e peak li mettiamo
+  // in due <img> sovrapposte e avviamo il loop via JS.
+  const start = ex.fotoStart || ex.foto || '';
+  const peak = ex.fotoPeak || '';
+  const haAnimazione = !!(start && peak && start !== peak);
+
+  let fotoHtml;
+  if (haAnimazione) {
+    fotoHtml = `
+      <div class="dettaglio-foto dettaglio-foto-anim" id="fotoAnim">
+        <img class="foto-anim-start" src="${escapeHtml(start)}" alt="${escapeHtml(ex.nome)}">
+        <img class="foto-anim-peak" src="${escapeHtml(peak)}" alt="${escapeHtml(ex.nome)}">
+      </div>
+    `;
+  } else if (start) {
+    fotoHtml = `<img class="dettaglio-foto" src="${escapeHtml(start)}" alt="${escapeHtml(ex.nome)}"
+                     onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(ex.muscolo)}</span>'">`;
+  } else {
+    fotoHtml = `<div class="dettaglio-foto no-img"><span>${escapeHtml(ex.muscolo)}</span></div>`;
+  }
 
   app.innerHTML = `
     <div class="esercizio-dettaglio">
@@ -341,6 +371,29 @@ function renderDettaglioEsercizio(id) {
       </div>
     </div>
   `;
+
+  // Avvia l'animazione se ci sono due immagini
+  if (haAnimazione) avviaAnimazioneEsercizio();
+}
+
+// Alterna visibilità tra .foto-anim-start e .foto-anim-peak ogni 800ms
+let _animTimer = null;
+function avviaAnimazioneEsercizio() {
+  fermaAnimazioneEsercizio();
+  let mostraPeak = false;
+  _animTimer = setInterval(() => {
+    const cont = document.getElementById('fotoAnim');
+    if (!cont) { fermaAnimazioneEsercizio(); return; }
+    mostraPeak = !mostraPeak;
+    cont.classList.toggle('show-peak', mostraPeak);
+  }, 800);
+}
+
+function fermaAnimazioneEsercizio() {
+  if (_animTimer) {
+    clearInterval(_animTimer);
+    _animTimer = null;
+  }
 }
 
 // ============================================
@@ -348,6 +401,7 @@ function renderDettaglioEsercizio(id) {
 // ============================================
 function mostraFormEsercizio(id) {
   if (currentMode !== 'edit') return;
+  fermaAnimazioneEsercizio();
 
   const ex = id ? catalogo.find(e => e.id === id) : null;
   esercizioInModifica = ex ? ex.id : null;
@@ -357,6 +411,10 @@ function mostraFormEsercizio(id) {
   ).join('');
 
   const backAction = ex ? `renderDettaglioEsercizio('${ex.id}')` : `renderEsercizi()`;
+
+  // Per retrocompatibilità: se esiste solo il vecchio campo foto, lo mettiamo come start
+  const fotoStart = ex ? (ex.fotoStart || ex.foto || '') : '';
+  const fotoPeak  = ex ? (ex.fotoPeak || '') : '';
 
   app.innerHTML = `
     <div class="esercizio-form-page">
@@ -372,13 +430,29 @@ function mostraFormEsercizio(id) {
             ${opzioniMuscoli}
           </select>
         </label>
-        <label>Carica foto (verrà ridimensionata)
-          <input type="file" accept="image/*" id="ex-foto-file" onchange="anteprimaFoto(event)">
-        </label>
-        <label>Oppure percorso/URL foto
-          <input type="text" id="ex-foto-url" value="${ex ? escapeHtml(ex.foto) : ''}" placeholder="img/esercizi/nome.jpg">
-        </label>
-        <div id="ex-foto-preview" class="foto-preview">${ex && ex.foto ? `<img src="${escapeHtml(ex.foto)}">` : ''}</div>
+
+        <fieldset class="foto-section">
+          <legend>Foto posizione START</legend>
+          <label>Carica file (ridimensionato)
+            <input type="file" accept="image/*" id="ex-foto-start-file" onchange="anteprimaFoto(event, 'start')">
+          </label>
+          <label>Oppure percorso/URL
+            <input type="text" id="ex-foto-start-url" value="${escapeHtml(fotoStart)}" placeholder="img/esercizi/nome-start.webp">
+          </label>
+          <div id="ex-foto-start-preview" class="foto-preview">${fotoStart ? `<img src="${escapeHtml(fotoStart)}">` : ''}</div>
+        </fieldset>
+
+        <fieldset class="foto-section">
+          <legend>Foto posizione PEAK (opzionale, per animazione)</legend>
+          <label>Carica file (ridimensionato)
+            <input type="file" accept="image/*" id="ex-foto-peak-file" onchange="anteprimaFoto(event, 'peak')">
+          </label>
+          <label>Oppure percorso/URL
+            <input type="text" id="ex-foto-peak-url" value="${escapeHtml(fotoPeak)}" placeholder="img/esercizi/nome-peak.webp">
+          </label>
+          <div id="ex-foto-peak-preview" class="foto-preview">${fotoPeak ? `<img src="${escapeHtml(fotoPeak)}">` : ''}</div>
+        </fieldset>
+
         <label>Note (opzionale)
           <textarea id="ex-note" rows="3">${ex ? escapeHtml(ex.note || '') : ''}</textarea>
         </label>
@@ -389,7 +463,8 @@ function mostraFormEsercizio(id) {
 }
 
 // Ridimensiona e comprime l'immagine caricata (JPEG, max 600px, qualità 0.75)
-function anteprimaFoto(event) {
+// tipo: 'start' | 'peak'
+function anteprimaFoto(event, tipo) {
   const file = event.target.files[0];
   if (!file) return;
 
@@ -406,7 +481,7 @@ function anteprimaFoto(event) {
       canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
       const base64 = canvas.toDataURL('image/jpeg', 0.75);
-      const preview = document.getElementById('ex-foto-preview');
+      const preview = document.getElementById(`ex-foto-${tipo}-preview`);
       preview.innerHTML = `<img src="${base64}">`;
       preview.dataset.base64 = base64;
     };
@@ -422,17 +497,22 @@ function salvaEsercizio(event) {
   const nome = document.getElementById('ex-nome').value.trim();
   const muscolo = document.getElementById('ex-muscolo').value;
   const note = document.getElementById('ex-note').value.trim();
-  const fotoUrl = document.getElementById('ex-foto-url').value.trim();
-  const preview = document.getElementById('ex-foto-preview');
-  const fotoBase64 = preview.dataset.base64 || '';
+
+  const startUrl = document.getElementById('ex-foto-start-url').value.trim();
+  const peakUrl  = document.getElementById('ex-foto-peak-url').value.trim();
+  const startPreview = document.getElementById('ex-foto-start-preview');
+  const peakPreview  = document.getElementById('ex-foto-peak-preview');
+  const startBase64 = startPreview.dataset.base64 || '';
+  const peakBase64  = peakPreview.dataset.base64 || '';
 
   if (!nome || !muscolo) {
     alert('Nome e gruppo muscolare sono obbligatori');
     return;
   }
 
-  // L'upload base64 vince sul campo URL
-  const foto = fotoBase64 || fotoUrl;
+  // base64 (upload) vince sul campo URL
+  const fotoStart = startBase64 || startUrl;
+  const fotoPeak  = peakBase64  || peakUrl;
 
   if (esercizioInModifica) {
     const ex = catalogo.find(e => e.id === esercizioInModifica);
@@ -440,7 +520,10 @@ function salvaEsercizio(event) {
     ex.nome = nome;
     ex.muscolo = muscolo;
     ex.note = note;
-    ex.foto = foto;
+    ex.fotoStart = fotoStart;
+    ex.fotoPeak = fotoPeak;
+    // Retrocompatibilità: il vecchio campo foto resta uguale allo start
+    ex.foto = fotoStart;
     saveLocal();
     alert('✅ Esercizio aggiornato');
     renderDettaglioEsercizio(ex.id);
@@ -451,7 +534,12 @@ function salvaEsercizio(event) {
     let counter = 1;
     while (catalogo.find(e => e.id === id)) id = `${baseId}-${counter++}`;
 
-    catalogo.push({ id, nome, muscolo, foto, note });
+    catalogo.push({
+      id, nome, muscolo, note,
+      foto: fotoStart,        // retrocompatibilità
+      fotoStart: fotoStart,
+      fotoPeak: fotoPeak
+    });
     saveLocal();
     alert('✅ Esercizio creato');
     renderEsercizi();
@@ -470,7 +558,6 @@ function eliminaEsercizio(id) {
 // ============================================
 // SELETTORE ESERCIZIO (per importare in scheda)
 // ============================================
-// Restituisce il muscolo del marker più recente PRIMA della posizione data.
 function getMarkerMuscoloPrimaDi(posizione) {
   const s = getS();
   if (!s) return null;
@@ -522,18 +609,18 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
   `;
 }
 
-// Versione della card che al click chiama aggiungiEsercizioDaCatalogo con n righe
 function renderEsercizioCardSelezionabile(e, nRighe) {
   const colore = MUSCOLI_COLORI[e.muscolo] || '#666';
   const textColor = getTextColorForBg(colore);
-  const thumb = e.foto
-    ? `<img src="${escapeHtml(e.foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(e.muscolo)}</span>'">`
+  const foto = getFotoPrincipale(e);
+  const thumb = foto
+    ? `<img src="${escapeHtml(foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(e.muscolo)}</span>'">`
     : `<span>${escapeHtml(e.muscolo)}</span>`;
 
   return `
     <div class="esercizio-card selezionabile"
          onclick="aggiungiEsercizioDaCatalogo('${e.id}', ${nRighe || 1})">
-      <div class="esercizio-thumb ${e.foto ? '' : 'no-img'}">${thumb}</div>
+      <div class="esercizio-thumb ${foto ? '' : 'no-img'}">${thumb}</div>
       <div class="esercizio-card-body">
         <div class="esercizio-nome">${escapeHtml(e.nome)}</div>
         <span class="muscolo-badge" style="background:${colore}; color:${textColor}">${escapeHtml(e.muscolo)}</span>
@@ -547,7 +634,6 @@ function setFiltroMuscoloSelettore(m, nRighe) {
   apriSelettoreEsercizio(nRighe, m);
 }
 
-// Vecchio flusso (dal click su card esercizio nella pagina Esercizi)
 function mostraSceltaRighe(esercizioId) {
   const n = prompt('Quante righe (serie)? (default 1, max 10)', '1');
   if (n === null) return;
@@ -565,7 +651,7 @@ function aggiungiEsercizioDaCatalogo(esercizioId, n) {
   const nuovo = {
     type: "exercise",
     esercizioId: esercizioId,
-    nome: ex.nome,  // mantenuto per retrocompatibilità
+    nome: ex.nome,
     rows: n || 1,
     serie: Array(n || 1).fill(""),
     kg: Array(n || 1).fill(""),
@@ -759,7 +845,6 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
       rows += `<tr>`;
 
       if (r === 0) {
-        // Se dal catalogo: nome read-only. Se libero: editabile in edit mode.
         const nomeDisabilitato = !isEditMode || isCatalogExercise;
         const nomeOninput = isCatalogExercise ? '' : `oninput="updateField(${i}, 'nome', this.value)"`;
         rows += `<td rowspan="${numRows}" class="col-esercizio">
@@ -794,7 +879,6 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
       `;
 
       if (r === 0) {
-        // REC: cella finta (div) con menu a comparsa (solo in edit mode)
         const recDisabled = !isEditMode;
         rows += `<td rowspan="${numRows}" class="col-rec">
           <div class="rec-input ${recDisabled ? 'rec-disabled' : ''}"
