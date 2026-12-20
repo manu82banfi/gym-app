@@ -45,19 +45,6 @@ function getTextColorForBg(bg) {
 }
 
 // ============================================
-// HELPER ROTAZIONE (nuovo)
-// ============================================
-// Mostra il pulsante Ruota quando siamo in modalità Allenamento
-function updateRotateButton() {
-  if (!window.GymRotate) return;
-  if (currentMode === 'train' && attiva !== null) {
-    window.GymRotate.enable();
-  } else {
-    window.GymRotate.disable();
-  }
-}
-
-// ============================================
 // MARKER DROPDOWN
 // ============================================
 function renderMarkerDropdown() {
@@ -140,7 +127,6 @@ async function init() {
 function renderHome() {
   toolbar(false);
   mobileInsertToolbar(false);
-  updateRotateButton();
 
   const app = document.getElementById("app");
   app.innerHTML = `
@@ -214,7 +200,6 @@ function setMode(mode) {
   currentMode = mode;
   updateModeUI();
   updateMobileModeUI();
-  updateRotateButton();
 
   const checkDX = document.getElementById('checkDX');
   const checkSX = document.getElementById('checkSX');
@@ -267,7 +252,6 @@ function updateMobileModeUI() {
 function renderEsercizi() {
   toolbar(false);
   mobileInsertToolbar(false);
-  updateRotateButton();
 
   const listaFiltrata = filtroMuscolo === 'Tutti'
     ? catalogo
@@ -328,7 +312,6 @@ function renderEsercizioCard(e, selezionabile) {
 function renderDettaglioEsercizio(id) {
   toolbar(false);
   mobileInsertToolbar(false);
-  updateRotateButton();
 
   const ex = catalogo.find(e => e.id === id);
   if (!ex) { renderEsercizi(); return; }
@@ -487,33 +470,52 @@ function eliminaEsercizio(id) {
 // ============================================
 // SELETTORE ESERCIZIO (per importare in scheda)
 // ============================================
-function apriSelettoreEsercizio() {
+// Restituisce il muscolo del marker più recente PRIMA della posizione data.
+function getMarkerMuscoloPrimaDi(posizione) {
+  const s = getS();
+  if (!s) return null;
+  for (let i = posizione - 1; i >= 0; i--) {
+    const b = s.blocchi[i];
+    if (b && b.type === 'marker') return b.muscolo || null;
+  }
+  return null;
+}
+
+function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
   if (currentMode !== 'edit') return;
   toolbar(false);
 
-  const listaFiltrata = filtroMuscolo === 'Tutti'
+  // muscoloFiltro: se undefined, lo deduciamo dal marker precedente
+  // (quando arriva da addExercise)
+  // Per compatibilità con il vecchio flusso (nessun argomento) mostriamo tutti.
+  const filtro = muscoloFiltro || 'Tutti';
+
+  const listaFiltrata = filtro === 'Tutti'
     ? catalogo
-    : catalogo.filter(e => e.muscolo === filtroMuscolo);
+    : catalogo.filter(e => e.muscolo === filtro);
 
   const chips = ['Tutti', ...MUSCOLI].map(m => `
-    <button class="muscolo-chip ${m === filtroMuscolo ? 'active' : ''}"
-            onclick="setFiltroMuscoloSelettore('${m}')">${m}</button>
+    <button class="muscolo-chip ${m === filtro ? 'active' : ''}"
+            onclick="setFiltroMuscoloSelettore('${m}', ${nRighe || 1})">${m}</button>
   `).join('');
 
-  const cards = listaFiltrata.map(e => renderEsercizioCard(e, true)).join('');
+  const cards = listaFiltrata.map(e =>
+    renderEsercizioCardSelezionabile(e, nRighe || 1)
+  ).join('');
 
   app.innerHTML = `
     <div class="esercizi-page">
       <div class="esercizi-header">
         <button onclick="renderScheda()">← Annulla</button>
         <h2>Seleziona esercizio</h2>
+        ${filtro !== 'Tutti' ? `<p style="color:var(--text-light); font-size:12px; margin:4px 0;">Filtro automatico: <strong>${escapeHtml(filtro)}</strong></p>` : ''}
       </div>
       <div class="filtro-muscoli">${chips}</div>
       <div class="esercizi-grid">
-        <div class="esercizio-card selezionabile" onclick="aggiungiEsercizioLibero()">
+        <div class="esercizio-card selezionabile" onclick="aggiungiEsercizioLibero(${nRighe || 1})">
           <div class="esercizio-thumb no-img"><span>✏️</span></div>
           <div class="esercizio-card-body">
-            <div class="esercizio-nome">Esercizio libero</div>
+            <div class="esercizio-nome">Esercizio personalizzato</div>
             <span class="muscolo-badge" style="background:#555; color:#fff">Scrivi a mano</span>
           </div>
         </div>
@@ -523,11 +525,33 @@ function apriSelettoreEsercizio() {
   `;
 }
 
-function setFiltroMuscoloSelettore(m) {
-  filtroMuscolo = m;
-  apriSelettoreEsercizio();
+// Versione della card che al click chiama aggiungiEsercizioDaCatalogo con n righe
+function renderEsercizioCardSelezionabile(e, nRighe) {
+  const colore = MUSCOLI_COLORI[e.muscolo] || '#666';
+  const textColor = getTextColorForBg(colore);
+  const thumb = e.foto
+    ? `<img src="${escapeHtml(e.foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(e.muscolo)}</span>'">`
+    : `<span>${escapeHtml(e.muscolo)}</span>`;
+
+  return `
+    <div class="esercizio-card selezionabile"
+         onclick="aggiungiEsercizioDaCatalogo('${e.id}', ${nRighe || 1})">
+      <div class="esercizio-thumb ${e.foto ? '' : 'no-img'}">${thumb}</div>
+      <div class="esercizio-card-body">
+        <div class="esercizio-nome">${escapeHtml(e.nome)}</div>
+        <span class="muscolo-badge" style="background:${colore}; color:${textColor}">${escapeHtml(e.muscolo)}</span>
+      </div>
+    </div>
+  `;
 }
 
+function setFiltroMuscoloSelettore(m, nRighe) {
+  filtroMuscolo = m;
+  apriSelettoreEsercizio(nRighe, m);
+}
+
+// Vecchio flusso (dal click su card esercizio nella pagina Esercizi)
+// Manteniamo la firma per non rompere nulla, ma non è più il percorso principale.
 function mostraSceltaRighe(esercizioId) {
   const n = prompt('Quante righe (serie)? (default 1, max 10)', '1');
   if (n === null) return;
@@ -560,16 +584,33 @@ function aggiungiEsercizioDaCatalogo(esercizioId, n) {
   renderScheda();
 }
 
-function aggiungiEsercizioLibero() {
-  const n = prompt('Quante righe (serie)? (default 1, max 10)', '1');
-  if (n === null) return;
-  const num = Math.max(1, Math.min(10, parseInt(n) || 1));
-  addExercise(num);  // riusa la funzione esistente
+function aggiungiEsercizioLibero(nRighe) {
+  const num = (nRighe && nRighe > 0) ? Math.min(10, nRighe) : 1;
+  const s = getS();
+  if (!s) return;
+
+  const nuovo = {
+    type: "exercise",
+    rows: num,
+    nome: "",
+    serie: Array(num).fill(""),
+    kg: Array(num).fill(""),
+    rep: "",
+    rec: "",
+    prog: Array(num).fill(""),
+    note: Array(num).fill("")
+  };
+
+  s.blocchi.push(nuovo);
+  saveLocal();
+  renderScheda();
 }
 
 // ============================================
 // HELPER BLOCCO ESERCIZIO
 // ============================================
+// Restituisce il nome visualizzato di un blocco esercizio
+// (dal catalogo se ha esercizioId, altrimenti dal campo nome)
 function getNomeBloccoEsercizio(b) {
   if (b.esercizioId) {
     const ex = catalogo.find(e => e.id === b.esercizioId);
@@ -628,7 +669,6 @@ function getS() {
 function renderScheda() {
   toolbar(true);
   mobileInsertToolbar(true);
-  updateRotateButton();
   const s = getS();
 
   if (!s) { renderHome(); return; }
@@ -725,6 +765,7 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
       rows += `<tr>`;
 
       if (r === 0) {
+        // Se dal catalogo: nome read-only. Se libero: editabile in edit mode.
         const nomeDisabilitato = !isEditMode || isCatalogExercise;
         const nomeOninput = isCatalogExercise ? '' : `oninput="updateField(${i}, 'nome', this.value)"`;
         rows += `<td rowspan="${numRows}" class="col-esercizio">
@@ -759,10 +800,15 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
       `;
 
       if (r === 0) {
+        // REC: campo finto con menu a comparsa (solo in edit mode)
+        const recDisabled = !isEditMode;
         rows += `<td rowspan="${numRows}" class="col-rec">
           <input value="${escapeHtml(rec)}" data-field="rec" data-index="${i}"
-          ${!isEditMode ? 'disabled' : ''}
-          oninput="updateField(${i}, 'rec', this.value)">
+          class="rec-input"
+          readonly
+          ${recDisabled ? 'disabled' : ''}
+          onclick="apriMenuRec(event, ${i})"
+          onkeydown="recKey(event, ${i})">
          </td>`;
       }
 
@@ -798,6 +844,83 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
     }
 
     return rows;
+  }
+}
+
+// ============================================
+// MENU REC (secondi di recupero)
+// ============================================
+const REC_OPTIONS = ['30"', '60"', '90"', '120"', '150"'];
+
+function apriMenuRec(event, i) {
+  if (currentMode !== 'edit') return;
+  event.stopPropagation();
+  // Chiudi eventuali menu rec già aperti
+  chiudiMenuRec();
+
+  const input = event.target;
+  const menu = document.createElement('div');
+  menu.className = 'rec-menu';
+  menu.id = 'recMenuActive';
+
+  REC_OPTIONS.forEach(opt => {
+    const div = document.createElement('div');
+    div.textContent = opt;
+    div.onclick = (e) => {
+      e.stopPropagation();
+      updateField(i, 'rec', opt);
+      chiudiMenuRec();
+      // Aggiorna il valore visualizzato senza re-render completo
+      input.value = opt;
+    };
+    menu.appendChild(div);
+  });
+
+  // Voce "Altro…" per valore manuale
+  const altro = document.createElement('div');
+  altro.textContent = 'Altro…';
+  altro.style.borderTop = '1px solid var(--border-color)';
+  altro.onclick = (e) => {
+    e.stopPropagation();
+    chiudiMenuRec();
+    const val = prompt('Secondi di recupero (es. 75"):', input.value || '');
+    if (val !== null) {
+      const trimmed = val.trim();
+      updateField(i, 'rec', trimmed);
+      input.value = trimmed;
+    }
+  };
+  menu.appendChild(altro);
+
+  // Posiziona il menu sotto l'input
+  document.body.appendChild(menu);
+  const rect = input.getBoundingClientRect();
+  menu.style.position = 'fixed';
+  menu.style.top = (rect.bottom + 4) + 'px';
+  menu.style.left = rect.left + 'px';
+
+  // Chiudi al click fuori
+  setTimeout(() => {
+    document.addEventListener('click', function closeRec(e) {
+      if (!e.target.closest('.rec-menu') && e.target !== input) {
+        chiudiMenuRec();
+        document.removeEventListener('click', closeRec);
+      }
+    });
+  }, 50);
+}
+
+function chiudiMenuRec() {
+  const m = document.getElementById('recMenuActive');
+  if (m) m.remove();
+}
+
+// Permette anche invio diretto sulla cella REC (opzionale, utile per testiera)
+function recKey(event, i) {
+  if (currentMode !== 'edit') return;
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    event.target.click();
   }
 }
 
@@ -842,29 +965,23 @@ function serieKey(e, i, r) {
   }
 }
 
+// ============================================
+// AGGIUNTA ESERCIZIO (ora apre il selettore filtrato)
+// ============================================
 function addExercise(n) {
   if (currentMode !== 'edit') return;
   const s = getS();
   if (!s) return;
 
-  const nuovo = {
-    type: "exercise",
-    rows: n,
-    nome: "",
-    serie: Array(n).fill(""),
-    kg: Array(n).fill(""),
-    rep: "",
-    rec: "",
-    prog: Array(n).fill(""),
-    note: Array(n).fill("")
-  };
-
-  s.blocchi.push(nuovo);
-  saveLocal();
-  renderScheda();
-
+  // Chiudi dropdown desktop/mobile
   const dropdown = document.getElementById('exerciseDropdown');
   if (dropdown) dropdown.classList.add('hidden');
+
+  // Determina il muscolo dall'ultimo marker presente in scheda
+  const muscoloMarker = getMarkerMuscoloPrimaDi(s.blocchi.length);
+
+  // Apri il selettore esercizio con filtro automatico e n righe
+  apriSelettoreEsercizio(n, muscoloMarker || 'Tutti');
 }
 
 function toggleMarkerDropdown() {
@@ -1002,7 +1119,6 @@ function rename(v) {
 function elencoSchede() {
   toolbar(false);
   mobileInsertToolbar(false);
-  updateRotateButton();
 
   app.innerHTML = `
     <div style="padding:20px;">
@@ -1146,7 +1262,7 @@ function exportPDF() {
   const printWindow = window.open('', '_blank');
   printWindow.document.write(htmlContent);
   printWindow.document.close();
-  printWindow.onload = function () { printWindow.print(); };
+  printWindow.onload = function() { printWindow.print(); };
 }
 
 // ============================================

@@ -1180,61 +1180,41 @@ body.home-active main {
     font-size: 22px;
     padding: 16px;
   }
-}
 /* ============================================
-   PULSANTE RUOTA ORIENTAMENTO
+   MENU REC (secondi di recupero)
    ============================================ */
-.rotate-btn {
-  background: var(--bg-button);
-  color: var(--text-light);
-  border: 1px solid var(--border-color);
-  padding: 8px 14px;
-  border-radius: 8px;
+.rec-input {
   cursor: pointer;
-  font-size: 13px;
-  font-weight: bold;
-  transition: all 0.2s;
-  white-space: nowrap;
-  align-self: flex-start;
+  text-align: center;
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.rotate-btn:hover {
+.rec-input[readonly] {
+  background: var(--bg-button);
+  caret-color: transparent;
+}
+
+.rec-menu {
+  background: var(--bg-header);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+  z-index: 2000;
+  min-width: 90px;
+  overflow: hidden;
+}
+
+.rec-menu div {
+  color: var(--text-light);
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s;
+}
+
+.rec-menu div:hover {
   background: var(--bg-button-hover);
 }
-
-.rotate-btn.rotate-active {
-  background: var(--toggle-on);
-  border-color: var(--toggle-on);
-  color: white;
-}
-
-.rotate-btn.hidden {
-  display: none !important;
-}
-
-/* Versione mobile: pulsante più compatto, accanto all'hamburger */
-.mobile-rotate-btn {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  font-size: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  align-self: flex-start;
-}
-
-.mobile-rotate-btn.rotate-active {
-  background: var(--toggle-on);
-  border-color: var(--toggle-on);
-}
-
-/* Su desktop il mobile rotate è nascosto */
-.desktop-header .rotate-btn {
-  /* visibile solo quando non è .hidden */
-}
-
-.mobile-header .mobile-rotate-btn {
-  /* visibile solo su mobile e quando non è .hidden */
 }
