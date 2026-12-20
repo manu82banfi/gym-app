@@ -485,9 +485,6 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
   if (currentMode !== 'edit') return;
   toolbar(false);
 
-  // muscoloFiltro: se undefined, lo deduciamo dal marker precedente
-  // (quando arriva da addExercise)
-  // Per compatibilità con il vecchio flusso (nessun argomento) mostriamo tutti.
   const filtro = muscoloFiltro || 'Tutti';
 
   const listaFiltrata = filtro === 'Tutti'
@@ -551,7 +548,6 @@ function setFiltroMuscoloSelettore(m, nRighe) {
 }
 
 // Vecchio flusso (dal click su card esercizio nella pagina Esercizi)
-// Manteniamo la firma per non rompere nulla, ma non è più il percorso principale.
 function mostraSceltaRighe(esercizioId) {
   const n = prompt('Quante righe (serie)? (default 1, max 10)', '1');
   if (n === null) return;
@@ -609,8 +605,6 @@ function aggiungiEsercizioLibero(nRighe) {
 // ============================================
 // HELPER BLOCCO ESERCIZIO
 // ============================================
-// Restituisce il nome visualizzato di un blocco esercizio
-// (dal catalogo se ha esercizioId, altrimenti dal campo nome)
 function getNomeBloccoEsercizio(b) {
   if (b.esercizioId) {
     const ex = catalogo.find(e => e.id === b.esercizioId);
@@ -800,15 +794,12 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
       `;
 
       if (r === 0) {
-        // REC: campo finto con menu a comparsa (solo in edit mode)
+        // REC: cella finta (div) con menu a comparsa (solo in edit mode)
         const recDisabled = !isEditMode;
         rows += `<td rowspan="${numRows}" class="col-rec">
-          <input value="${escapeHtml(rec)}" data-field="rec" data-index="${i}"
-          class="rec-input"
-          readonly
-          ${recDisabled ? 'disabled' : ''}
-          onclick="apriMenuRec(event, ${i})"
-          onkeydown="recKey(event, ${i})">
+          <div class="rec-input ${recDisabled ? 'rec-disabled' : ''}"
+               data-field="rec" data-index="${i}"
+               ${recDisabled ? '' : `onclick="apriMenuRec(event, ${i})"`}>${escapeHtml(rec)}</div>
          </td>`;
       }
 
@@ -855,10 +846,9 @@ const REC_OPTIONS = ['30"', '60"', '90"', '120"', '150"'];
 function apriMenuRec(event, i) {
   if (currentMode !== 'edit') return;
   event.stopPropagation();
-  // Chiudi eventuali menu rec già aperti
   chiudiMenuRec();
 
-  const input = event.target;
+  const el = event.currentTarget;
   const menu = document.createElement('div');
   menu.className = 'rec-menu';
   menu.id = 'recMenuActive';
@@ -870,39 +860,35 @@ function apriMenuRec(event, i) {
       e.stopPropagation();
       updateField(i, 'rec', opt);
       chiudiMenuRec();
-      // Aggiorna il valore visualizzato senza re-render completo
-      input.value = opt;
+      el.textContent = opt;
     };
     menu.appendChild(div);
   });
 
-  // Voce "Altro…" per valore manuale
   const altro = document.createElement('div');
   altro.textContent = 'Altro…';
   altro.style.borderTop = '1px solid var(--border-color)';
   altro.onclick = (e) => {
     e.stopPropagation();
     chiudiMenuRec();
-    const val = prompt('Secondi di recupero (es. 75"):', input.value || '');
+    const val = prompt('Secondi di recupero (es. 75"):', el.textContent || '');
     if (val !== null) {
       const trimmed = val.trim();
       updateField(i, 'rec', trimmed);
-      input.value = trimmed;
+      el.textContent = trimmed;
     }
   };
   menu.appendChild(altro);
 
-  // Posiziona il menu sotto l'input
   document.body.appendChild(menu);
-  const rect = input.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
   menu.style.position = 'fixed';
   menu.style.top = (rect.bottom + 4) + 'px';
   menu.style.left = rect.left + 'px';
 
-  // Chiudi al click fuori
   setTimeout(() => {
     document.addEventListener('click', function closeRec(e) {
-      if (!e.target.closest('.rec-menu') && e.target !== input) {
+      if (!e.target.closest('.rec-menu') && e.target !== el) {
         chiudiMenuRec();
         document.removeEventListener('click', closeRec);
       }
@@ -913,15 +899,6 @@ function apriMenuRec(event, i) {
 function chiudiMenuRec() {
   const m = document.getElementById('recMenuActive');
   if (m) m.remove();
-}
-
-// Permette anche invio diretto sulla cella REC (opzionale, utile per testiera)
-function recKey(event, i) {
-  if (currentMode !== 'edit') return;
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    event.target.click();
-  }
 }
 
 // ============================================
@@ -966,21 +943,17 @@ function serieKey(e, i, r) {
 }
 
 // ============================================
-// AGGIUNTA ESERCIZIO (ora apre il selettore filtrato)
+// AGGIUNTA ESERCIZIO (apre il selettore filtrato)
 // ============================================
 function addExercise(n) {
   if (currentMode !== 'edit') return;
   const s = getS();
   if (!s) return;
 
-  // Chiudi dropdown desktop/mobile
   const dropdown = document.getElementById('exerciseDropdown');
   if (dropdown) dropdown.classList.add('hidden');
 
-  // Determina il muscolo dall'ultimo marker presente in scheda
   const muscoloMarker = getMarkerMuscoloPrimaDi(s.blocchi.length);
-
-  // Apri il selettore esercizio con filtro automatico e n righe
   apriSelettoreEsercizio(n, muscoloMarker || 'Tutti');
 }
 
