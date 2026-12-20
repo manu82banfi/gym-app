@@ -1180,8 +1180,10 @@ body.home-active main {
     font-size: 22px;
     padding: 16px;
   }
+} /* <-- CHIUSURA MEDIA QUERY (mancava!) */
+
 /* ============================================
-   MENU REC (secondi di recupero) - FIX MOBILE SENZA BORDO
+   MENU REC (secondi di recupero) - GLOBALE
    ============================================ */
 .rec-input,
 input.rec-input {
@@ -1223,6 +1225,7 @@ input.rec-input {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
 .rec-menu {
   background: #1d3557 !important;
   border: 1px solid #2a4a7a !important;
@@ -1248,6 +1251,7 @@ input.rec-input {
 .rec-menu div:active {
   background: #2a4a7a !important;
 }
+
 /* ============================================
    FOTO START / PEAK - FORM ESERCIZIO
    ============================================ */
@@ -1274,7 +1278,7 @@ input.rec-input {
 }
 
 /* ============================================
-   ANIMAZIONE START/PEAK NEL DETTAGLIO ESERCIZIO
+   ANIMAZIONE START/PEAK NEL DETTAGLIO ESERCIZIO - GLOBALE
    ============================================ */
 .dettaglio-foto-anim {
   position: relative;
@@ -1313,5 +1317,4 @@ input.rec-input {
 
 .dettaglio-foto-anim.show-peak .foto-anim-peak {
   opacity: 1;
-}
 }
