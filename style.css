@@ -1223,4 +1223,29 @@ input.rec-input {
   opacity: 0.6;
   cursor: not-allowed;
 }
+.rec-menu {
+  background: #1d3557 !important;
+  border: 1px solid #2a4a7a !important;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.05) !important;
+  z-index: 3000 !important;
+  min-width: 100px;
+  overflow: hidden;
+}
+
+.rec-menu div {
+  color: #e6f0ff !important;
+  padding: 10px 14px;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s;
+  background: #1d3557 !important;
+  font-weight: 500;
+}
+
+.rec-menu div:hover,
+.rec-menu div:active {
+  background: #2a4a7a !important;
+}
 }
