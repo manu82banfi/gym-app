@@ -1181,18 +1181,28 @@ body.home-active main {
     padding: 16px;
   }
 /* ============================================
-   MENU REC (secondi di recupero)
+   MENU REC (secondi di recupero) - FIX COLORI
    ============================================ */
 .rec-input {
   cursor: pointer;
   text-align: center;
   width: 100%;
   box-sizing: border-box;
+  background: var(--table-bg);
+  color: #000;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 14px;
 }
 
 .rec-input[readonly] {
-  background: var(--bg-button);
   caret-color: transparent;
+}
+
+.rec-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .rec-menu {
