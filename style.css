@@ -1181,19 +1181,25 @@ body.home-active main {
     padding: 16px;
   }
 /* ============================================
-   MENU REC (secondi di recupero) - FIX COLORI
+   MENU REC (secondi di recupero) - FIX MOBILE
    ============================================ */
-.rec-input {
+.rec-input,
+input.rec-input {
   cursor: pointer;
   text-align: center;
   width: 100%;
   box-sizing: border-box;
-  background: var(--table-bg);
-  color: #000;
-  border: 1px solid #bbb;
+  background: var(--table-bg) !important;
+  color: #000 !important;
+  -webkit-text-fill-color: #000 !important;
+  border: 1px solid #bbb !important;
   border-radius: 4px;
   padding: 4px 6px;
   font-size: 14px;
+  color-scheme: light;
+  -webkit-appearance: none;
+  appearance: none;
+  opacity: 1;
 }
 
 .rec-input[readonly] {
@@ -1201,6 +1207,9 @@ body.home-active main {
 }
 
 .rec-input:disabled {
+  background: var(--table-bg) !important;
+  color: #000 !important;
+  -webkit-text-fill-color: #000 !important;
   opacity: 0.6;
   cursor: not-allowed;
 }
