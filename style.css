@@ -1181,7 +1181,7 @@ body.home-active main {
     padding: 16px;
   }
 /* ============================================
-   MENU REC (secondi di recupero) - FIX MOBILE
+   MENU REC (secondi di recupero) - FIX MOBILE SENZA BORDO
    ============================================ */
 .rec-input,
 input.rec-input {
@@ -1192,8 +1192,10 @@ input.rec-input {
   background: var(--table-bg) !important;
   color: #000 !important;
   -webkit-text-fill-color: #000 !important;
-  border: 1px solid #bbb !important;
-  border-radius: 4px;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: 0;
   padding: 4px 6px;
   font-size: 14px;
   color-scheme: light;
@@ -1206,34 +1208,19 @@ input.rec-input {
   caret-color: transparent;
 }
 
+.rec-input:focus,
+.rec-input:active {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 .rec-input:disabled {
   background: var(--table-bg) !important;
   color: #000 !important;
   -webkit-text-fill-color: #000 !important;
+  border: none !important;
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.rec-menu {
-  background: var(--bg-header);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  box-shadow: 0 8px 16px rgba(0,0,0,0.4);
-  z-index: 2000;
-  min-width: 90px;
-  overflow: hidden;
-}
-
-.rec-menu div {
-  color: var(--text-light);
-  padding: 8px 12px;
-  font-size: 13px;
-  cursor: pointer;
-  text-align: center;
-  transition: background 0.15s;
-}
-
-.rec-menu div:hover {
-  background: var(--bg-button-hover);
 }
 }
