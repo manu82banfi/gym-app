@@ -453,6 +453,7 @@ function apriPopupEsercizio(esercizioId) {
 
   const start = ex.fotoStart || ex.foto || '';
   const peak = ex.fotoPeak || '';
+  const videoUrl = (ex.videoUrl || '').trim();
   const haAnimazione = !!(start && peak && start !== peak);
 
   const overlay = document.createElement('div');
@@ -494,6 +495,19 @@ function apriPopupEsercizio(esercizioId) {
   }
 
   box.appendChild(media);
+
+  // Linguetta "Guarda video" sotto l'immagine (solo se esiste videoUrl)
+  if (videoUrl) {
+    const link = document.createElement('a');
+    link.className = 'popup-video-link';
+    link.href = videoUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.innerHTML = '▶ Guarda video';
+    link.onclick = (e) => e.stopPropagation();
+    box.appendChild(link);
+  }
+
   overlay.appendChild(box);
   document.body.appendChild(overlay);
 
@@ -558,6 +572,7 @@ function mostraFormEsercizio(id) {
   const fotoStart = ex ? (ex.fotoStart || ex.foto || '') : '';
   const fotoPeak  = ex ? (ex.fotoPeak || '') : '';
   const nomeValue = ex ? (ex.nome || '') : '';
+  const videoValue = ex ? (ex.videoUrl || '') : '';
 
   const CAMPO_NOME = 'gym_ex_title_' + Math.random().toString(36).slice(2, 8);
 
@@ -607,6 +622,13 @@ function mostraFormEsercizio(id) {
           </label>
           <div id="ex-foto-peak-preview" class="foto-preview">${fotoPeak ? `<img src="${escapeHtml(fotoPeak)}">` : ''}</div>
         </fieldset>
+
+        <div class="form-field">
+          <label for="ex-video-url">Link video/reel (opzionale)</label>
+          <input type="url" id="ex-video-url" value="${escapeHtml(videoValue)}"
+                 placeholder="https://youtube.com/... oppure https://instagram.com/reel/..."
+                 autocomplete="off">
+        </div>
 
         <div class="form-field">
           <label for="ex-note">Note (opzionale)</label>
@@ -672,6 +694,7 @@ function salvaEsercizio(event) {
 
   const nome = document.getElementById('ex-nome').value.trim();
   const note = document.getElementById('ex-note').value.trim();
+  const videoUrl = document.getElementById('ex-video-url').value.trim();
 
   const checks = document.querySelectorAll('.ex-muscolo-check:checked');
   const muscoli = Array.from(checks).map(c => c.value);
@@ -700,6 +723,7 @@ function salvaEsercizio(event) {
     ex.fotoStart = fotoStart;
     ex.fotoPeak = fotoPeak;
     ex.foto = fotoStart;
+    ex.videoUrl = videoUrl;
     ordinaCatalogo();
     saveLocal();
     alert('✅ Esercizio aggiornato');
@@ -714,7 +738,8 @@ function salvaEsercizio(event) {
       id, nome, muscoli, note,
       foto: fotoStart,
       fotoStart: fotoStart,
-      fotoPeak: fotoPeak
+      fotoPeak: fotoPeak,
+      videoUrl: videoUrl
     });
     ordinaCatalogo();
     saveLocal();
@@ -1033,7 +1058,6 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
         const nomeDisabilitato = !isEditMode || isCatalogExercise;
         const nomeOninput = isCatalogExercise ? '' : `oninput="updateField(${i}, 'nome', this.value)"`;
 
-        // Thumb cliccabile solo se l'esercizio esiste nel catalogo
         let thumbHtml = '';
         if (fotoThumb) {
           if (b.esercizioId) {

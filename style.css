@@ -1680,3 +1680,44 @@ fieldset .muscolo-check-label {
     border-radius: 6px;
   }
 }
+/* ============================================
+   LINGUETTA "GUARDA VIDEO" NEL POPUP
+   ============================================ */
+.popup-box {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.popup-video-link {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 10px;
+  padding: 12px 16px;
+  text-align: center;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  color: #fff;
+  background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+  cursor: pointer;
+}
+
+.popup-video-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  filter: brightness(1.1);
+}
+
+.popup-video-link:active {
+  transform: scale(0.98);
+}
+
+/* La linguetta deve essere larga quanto l'immagine:
+   il popup-box ha display inline-flex column, quindi i figli
+   (media + link) si adattano alla larghezza del contenuto più largo.
+   Con align-items: stretch il link si estende alla stessa larghezza. */
