@@ -1,4 +1,4 @@
-const CACHE_NAME = "gym-app-cache-v24";
+const CACHE_NAME = "gym-app-cache-v25";
 
 const FILES = [
   "./",
