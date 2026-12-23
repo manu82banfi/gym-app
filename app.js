@@ -48,8 +48,6 @@ function getFotoPrincipale(ex) {
   return ex.fotoStart || ex.foto || ex.fotoPeak || '';
 }
 
-// Normalizza un esercizio: garantisce che esista "muscoli" come array
-// e rimuove il vecchio campo "muscolo" se presente.
 function normalizzaEsercizio(ex) {
   if (!ex) return ex;
   if (!Array.isArray(ex.muscoli) || ex.muscoli.length === 0) {
@@ -59,7 +57,6 @@ function normalizzaEsercizio(ex) {
       ex.muscoli = [];
     }
   }
-  // Rimuove il campo legacy per pulizia (opzionale, ma evita confusione)
   if ('muscolo' in ex) delete ex.muscolo;
   return ex;
 }
@@ -67,6 +64,35 @@ function normalizzaEsercizio(ex) {
 function normalizzaCatalogo() {
   if (!Array.isArray(catalogo)) return;
   catalogo.forEach(normalizzaEsercizio);
+}
+
+// Ordina il catalogo per gruppo muscolare (seguendo l'ordine di MUSCOLI),
+// mantenendo l'ordine di inserimento all'interno dello stesso gruppo.
+function ordinaCatalogo() {
+  if (!Array.isArray(catalogo)) return;
+
+  // Indice del gruppo muscolare principale (il primo di "muscoli")
+  // che compare in MUSCOLI. Se nessuno compare, va in fondo.
+  const indiceGruppo = (ex) => {
+    const muscoli = ex.muscoli || [];
+    for (const m of muscoli) {
+      const idx = MUSCOLI.indexOf(m);
+      if (idx !== -1) return idx;
+    }
+    return MUSCOLI.length; // sconosciuto → in fondo
+  };
+
+  // Sort stabile: JS moderno garantisce stabilità, ma per sicurezza
+  // salviamo l'indice originale come tie-breaker.
+  catalogo = catalogo
+    .map((ex, i) => ({ ex, i }))
+    .sort((a, b) => {
+      const ga = indiceGruppo(a.ex);
+      const gb = indiceGruppo(b.ex);
+      if (ga !== gb) return ga - gb;
+      return a.i - b.i; // ordine di inserimento all'interno del gruppo
+    })
+    .map(o => o.ex);
 }
 
 // ============================================
@@ -140,8 +166,9 @@ async function init() {
     }
   }
 
-  // Normalizza il catalogo (retrocompatibilità muscolo → muscoli)
+  // Normalizza + ordina il catalogo (retrocompatibilità muscolo → muscoli)
   normalizzaCatalogo();
+  ordinaCatalogo();
   saveLocal();
 
   renderHome();
@@ -314,7 +341,6 @@ function setFiltroMuscolo(m) {
   renderEsercizi();
 }
 
-// Restituisce l'HTML dei badge muscolo (uno per ogni gruppo)
 function renderBadgesMuscolo(muscoli) {
   if (!Array.isArray(muscoli)) return '';
   return muscoli.map(m => {
@@ -432,7 +458,6 @@ function mostraFormEsercizio(id) {
 
   const muscoliSelezionati = ex && Array.isArray(ex.muscoli) ? ex.muscoli : [];
 
-  // Checkbox per ogni gruppo muscolare (selezione multipla)
   const checkboxMuscoli = MUSCOLI.map(m => `
     <label class="muscolo-check-label">
       <input type="checkbox" class="ex-muscolo-check" value="${m}"
@@ -526,7 +551,6 @@ function salvaEsercizio(event) {
   const nome = document.getElementById('ex-nome').value.trim();
   const note = document.getElementById('ex-note').value.trim();
 
-  // Raccoglie i muscoli selezionati dalle checkbox
   const checks = document.querySelectorAll('.ex-muscolo-check:checked');
   const muscoli = Array.from(checks).map(c => c.value);
 
@@ -554,6 +578,7 @@ function salvaEsercizio(event) {
     ex.fotoStart = fotoStart;
     ex.fotoPeak = fotoPeak;
     ex.foto = fotoStart;
+    ordinaCatalogo();   // <-- riordina dopo la modifica
     saveLocal();
     alert('✅ Esercizio aggiornato');
     renderDettaglioEsercizio(ex.id);
@@ -569,6 +594,7 @@ function salvaEsercizio(event) {
       fotoStart: fotoStart,
       fotoPeak: fotoPeak
     });
+    ordinaCatalogo();   // <-- riordina dopo l'aggiunta
     saveLocal();
     alert('✅ Esercizio creato');
     renderEsercizi();
@@ -580,6 +606,7 @@ function eliminaEsercizio(id) {
   if (!confirm('Eliminare questo esercizio?\nLe schede che lo usano mostreranno "[esercizio rimosso]".')) return;
 
   catalogo = catalogo.filter(e => e.id !== id);
+  ordinaCatalogo();   // <-- riordina dopo la rimozione (opzionale, ma coerente)
   saveLocal();
   renderEsercizi();
 }
@@ -728,7 +755,6 @@ function getNomeBloccoEsercizio(b) {
   return b.nome || '';
 }
 
-// Restituisce la miniatura (URL) dell'esercizio collegato al blocco, se presente
 function getFotoBloccoEsercizio(b) {
   if (!b.esercizioId) return '';
   const ex = catalogo.find(e => e.id === b.esercizioId);
@@ -885,7 +911,6 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
         const nomeDisabilitato = !isEditMode || isCatalogExercise;
         const nomeOninput = isCatalogExercise ? '' : `oninput="updateField(${i}, 'nome', this.value)"`;
 
-        // Miniatura (se c'è) + input del nome in un wrapper flex
         const thumbHtml = fotoThumb
           ? `<img class="ex-thumb-scheda" src="${escapeHtml(fotoThumb)}" alt=""
                   onerror="this.style.display='none'">`
