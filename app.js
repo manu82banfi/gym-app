@@ -1,13 +1,13 @@
 // VARIABILI GLOBALI
 let schede = [];
-let catalogo = [];              // Catalogo esercizi (editabile)
+let catalogo = [];
 let attiva = null;
 let currentMode = 'edit';
-let filtroMuscolo = 'Tutti';    // Stato filtro pagina esercizi
-let esercizioInModifica = null; // Per il form esercizio (null = nuovo)
+let filtroMuscolo = 'Tutti';
+let esercizioInModifica = null;
 
 // ============================================
-// CONFIGURAZIONE MARKER (unico punto di verità)
+// CONFIGURAZIONE MARKER
 // ============================================
 const MARKERS = [
   { color: '#2582e6', nome: 'Petto',       textColor: 'white' },
@@ -32,7 +32,6 @@ function escapeHtml(text) {
     .replace(/'/g, '&#039;');
 }
 
-// Sceglie colore testo (bianco o nero) in base allo sfondo esadecimale
 function getTextColorForBg(bg) {
   if (!bg || bg[0] !== '#') return '#fff';
   const c = bg.replace('#', '');
@@ -44,11 +43,30 @@ function getTextColorForBg(bg) {
   return lum > 0.6 ? '#000' : '#fff';
 }
 
-// Restituisce l'immagine "principale" per la card/griglia:
-// preferisce fotoStart, poi foto (legacy), poi fotoPeak.
 function getFotoPrincipale(ex) {
   if (!ex) return '';
   return ex.fotoStart || ex.foto || ex.fotoPeak || '';
+}
+
+// Normalizza un esercizio: garantisce che esista "muscoli" come array
+// e rimuove il vecchio campo "muscolo" se presente.
+function normalizzaEsercizio(ex) {
+  if (!ex) return ex;
+  if (!Array.isArray(ex.muscoli) || ex.muscoli.length === 0) {
+    if (ex.muscolo) {
+      ex.muscoli = [ex.muscolo];
+    } else {
+      ex.muscoli = [];
+    }
+  }
+  // Rimuove il campo legacy per pulizia (opzionale, ma evita confusione)
+  if ('muscolo' in ex) delete ex.muscolo;
+  return ex;
+}
+
+function normalizzaCatalogo() {
+  if (!Array.isArray(catalogo)) return;
+  catalogo.forEach(normalizzaEsercizio);
 }
 
 // ============================================
@@ -81,7 +99,6 @@ async function init() {
 
   const cloud = await caricaCloud();
 
-  // Riconosce formato vecchio (solo schede = array) e nuovo ({schede, catalogo})
   const cloudIsOldFormat = Array.isArray(cloud);
   const cloudHasData = cloud && (
     (cloudIsOldFormat && cloud.length > 0) ||
@@ -122,6 +139,10 @@ async function init() {
       catalogo = JSON.parse(JSON.stringify(CATALOGO_DEFAULT));
     }
   }
+
+  // Normalizza il catalogo (retrocompatibilità muscolo → muscoli)
+  normalizzaCatalogo();
+  saveLocal();
 
   renderHome();
   updateModeUI();
@@ -265,7 +286,7 @@ function renderEsercizi() {
 
   const listaFiltrata = filtroMuscolo === 'Tutti'
     ? catalogo
-    : catalogo.filter(e => e.muscolo === filtroMuscolo);
+    : catalogo.filter(e => (e.muscoli || []).includes(filtroMuscolo));
 
   const chips = ['Tutti', ...MUSCOLI].map(m => `
     <button class="muscolo-chip ${m === filtroMuscolo ? 'active' : ''}"
@@ -293,33 +314,41 @@ function setFiltroMuscolo(m) {
   renderEsercizi();
 }
 
-// Card esercizio riutilizzabile (selezionabile = onclick aggiunge alla scheda)
-// Usa l'immagine STATICA principale (getFotoPrincipale), niente animazione.
+// Restituisce l'HTML dei badge muscolo (uno per ogni gruppo)
+function renderBadgesMuscolo(muscoli) {
+  if (!Array.isArray(muscoli)) return '';
+  return muscoli.map(m => {
+    const colore = MUSCOLI_COLORI[m] || '#666';
+    const textColor = getTextColorForBg(colore);
+    return `<span class="muscolo-badge" style="background:${colore}; color:${textColor}">${escapeHtml(m)}</span>`;
+  }).join('');
+}
+
 function renderEsercizioCard(e, selezionabile) {
-  const colore = MUSCOLI_COLORI[e.muscolo] || '#666';
-  const textColor = getTextColorForBg(colore);
   const onclick = selezionabile
     ? `onclick="mostraSceltaRighe('${e.id}')"`
     : `onclick="renderDettaglioEsercizio('${e.id}')"`;
 
   const foto = getFotoPrincipale(e);
   const thumb = foto
-    ? `<img src="${escapeHtml(foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(e.muscolo)}</span>'">`
-    : `<span>${escapeHtml(e.muscolo)}</span>`;
+    ? `<img src="${escapeHtml(foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml((e.muscoli && e.muscoli[0]) || '')}</span>'">`
+    : `<span>${escapeHtml((e.muscoli && e.muscoli[0]) || '')}</span>`;
+
+  const badges = renderBadgesMuscolo(e.muscoli);
 
   return `
     <div class="esercizio-card ${selezionabile ? 'selezionabile' : ''}" ${onclick}>
       <div class="esercizio-thumb ${foto ? '' : 'no-img'}">${thumb}</div>
       <div class="esercizio-card-body">
         <div class="esercizio-nome">${escapeHtml(e.nome)}</div>
-        <span class="muscolo-badge" style="background:${colore}; color:${textColor}">${escapeHtml(e.muscolo)}</span>
+        <div class="muscolo-badges-row">${badges}</div>
       </div>
     </div>
   `;
 }
 
 // ============================================
-// DETTAGLIO ESERCIZIO (con animazione loop START/PEAK)
+// DETTAGLIO ESERCIZIO
 // ============================================
 function renderDettaglioEsercizio(id) {
   toolbar(false);
@@ -328,11 +357,6 @@ function renderDettaglioEsercizio(id) {
   const ex = catalogo.find(e => e.id === id);
   if (!ex) { renderEsercizi(); return; }
 
-  const colore = MUSCOLI_COLORI[ex.muscolo] || '#666';
-  const textColor = getTextColorForBg(colore);
-
-  // Costruiamo l'HTML della foto: se ci sono start e peak li mettiamo
-  // in due <img> sovrapposte e avviamo il loop via JS.
   const start = ex.fotoStart || ex.foto || '';
   const peak = ex.fotoPeak || '';
   const haAnimazione = !!(start && peak && start !== peak);
@@ -347,10 +371,12 @@ function renderDettaglioEsercizio(id) {
     `;
   } else if (start) {
     fotoHtml = `<img class="dettaglio-foto" src="${escapeHtml(start)}" alt="${escapeHtml(ex.nome)}"
-                     onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(ex.muscolo)}</span>'">`;
+                     onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml((ex.muscoli && ex.muscoli[0]) || '')}</span>'">`;
   } else {
-    fotoHtml = `<div class="dettaglio-foto no-img"><span>${escapeHtml(ex.muscolo)}</span></div>`;
+    fotoHtml = `<div class="dettaglio-foto no-img"><span>${escapeHtml((ex.muscoli && ex.muscoli[0]) || '')}</span></div>`;
   }
+
+  const badges = renderBadgesMuscolo(ex.muscoli);
 
   app.innerHTML = `
     <div class="esercizio-dettaglio">
@@ -359,7 +385,7 @@ function renderDettaglioEsercizio(id) {
         ${fotoHtml}
         <div class="dettaglio-info">
           <h2>${escapeHtml(ex.nome)}</h2>
-          <span class="muscolo-badge" style="background:${colore}; color:${textColor}">${escapeHtml(ex.muscolo)}</span>
+          <div class="muscolo-badges-row">${badges}</div>
           ${ex.note ? `<p class="dettaglio-note">${escapeHtml(ex.note)}</p>` : ''}
           ${currentMode === 'edit' ? `
             <div class="dettaglio-actions">
@@ -372,11 +398,9 @@ function renderDettaglioEsercizio(id) {
     </div>
   `;
 
-  // Avvia l'animazione se ci sono due immagini
   if (haAnimazione) avviaAnimazioneEsercizio();
 }
 
-// Alterna visibilità tra .foto-anim-start e .foto-anim-peak ogni 800ms
 let _animTimer = null;
 function avviaAnimazioneEsercizio() {
   fermaAnimazioneEsercizio();
@@ -406,13 +430,19 @@ function mostraFormEsercizio(id) {
   const ex = id ? catalogo.find(e => e.id === id) : null;
   esercizioInModifica = ex ? ex.id : null;
 
-  const opzioniMuscoli = MUSCOLI.map(m =>
-    `<option value="${m}" ${ex && ex.muscolo === m ? 'selected' : ''}>${m}</option>`
-  ).join('');
+  const muscoliSelezionati = ex && Array.isArray(ex.muscoli) ? ex.muscoli : [];
+
+  // Checkbox per ogni gruppo muscolare (selezione multipla)
+  const checkboxMuscoli = MUSCOLI.map(m => `
+    <label class="muscolo-check-label">
+      <input type="checkbox" class="ex-muscolo-check" value="${m}"
+             ${muscoliSelezionati.includes(m) ? 'checked' : ''}>
+      <span>${m}</span>
+    </label>
+  `).join('');
 
   const backAction = ex ? `renderDettaglioEsercizio('${ex.id}')` : `renderEsercizi()`;
 
-  // Per retrocompatibilità: se esiste solo il vecchio campo foto, lo mettiamo come start
   const fotoStart = ex ? (ex.fotoStart || ex.foto || '') : '';
   const fotoPeak  = ex ? (ex.fotoPeak || '') : '';
 
@@ -424,12 +454,13 @@ function mostraFormEsercizio(id) {
         <label>Nome *
           <input type="text" id="ex-nome" value="${ex ? escapeHtml(ex.nome) : ''}" required>
         </label>
-        <label>Gruppo muscolare *
-          <select id="ex-muscolo" required>
-            <option value="">— Seleziona —</option>
-            ${opzioniMuscoli}
-          </select>
-        </label>
+
+        <fieldset class="muscoli-section">
+          <legend>Gruppi muscolari * (seleziona uno o più)</legend>
+          <div class="muscoli-check-grid">
+            ${checkboxMuscoli}
+          </div>
+        </fieldset>
 
         <fieldset class="foto-section">
           <legend>Foto posizione START</legend>
@@ -462,8 +493,6 @@ function mostraFormEsercizio(id) {
   `;
 }
 
-// Ridimensiona e comprime l'immagine caricata (JPEG, max 600px, qualità 0.75)
-// tipo: 'start' | 'peak'
 function anteprimaFoto(event, tipo) {
   const file = event.target.files[0];
   if (!file) return;
@@ -495,8 +524,11 @@ function salvaEsercizio(event) {
   if (currentMode !== 'edit') return;
 
   const nome = document.getElementById('ex-nome').value.trim();
-  const muscolo = document.getElementById('ex-muscolo').value;
   const note = document.getElementById('ex-note').value.trim();
+
+  // Raccoglie i muscoli selezionati dalle checkbox
+  const checks = document.querySelectorAll('.ex-muscolo-check:checked');
+  const muscoli = Array.from(checks).map(c => c.value);
 
   const startUrl = document.getElementById('ex-foto-start-url').value.trim();
   const peakUrl  = document.getElementById('ex-foto-peak-url').value.trim();
@@ -505,12 +537,11 @@ function salvaEsercizio(event) {
   const startBase64 = startPreview.dataset.base64 || '';
   const peakBase64  = peakPreview.dataset.base64 || '';
 
-  if (!nome || !muscolo) {
-    alert('Nome e gruppo muscolare sono obbligatori');
+  if (!nome || muscoli.length === 0) {
+    alert('Nome e almeno un gruppo muscolare sono obbligatori');
     return;
   }
 
-  // base64 (upload) vince sul campo URL
   const fotoStart = startBase64 || startUrl;
   const fotoPeak  = peakBase64  || peakUrl;
 
@@ -518,25 +549,23 @@ function salvaEsercizio(event) {
     const ex = catalogo.find(e => e.id === esercizioInModifica);
     if (!ex) return;
     ex.nome = nome;
-    ex.muscolo = muscolo;
+    ex.muscoli = muscoli;
     ex.note = note;
     ex.fotoStart = fotoStart;
     ex.fotoPeak = fotoPeak;
-    // Retrocompatibilità: il vecchio campo foto resta uguale allo start
     ex.foto = fotoStart;
     saveLocal();
     alert('✅ Esercizio aggiornato');
     renderDettaglioEsercizio(ex.id);
   } else {
-    // Genera ID univoco slug
     const baseId = nome.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'esercizio';
     let id = baseId;
     let counter = 1;
     while (catalogo.find(e => e.id === id)) id = `${baseId}-${counter++}`;
 
     catalogo.push({
-      id, nome, muscolo, note,
-      foto: fotoStart,        // retrocompatibilità
+      id, nome, muscoli, note,
+      foto: fotoStart,
       fotoStart: fotoStart,
       fotoPeak: fotoPeak
     });
@@ -556,7 +585,7 @@ function eliminaEsercizio(id) {
 }
 
 // ============================================
-// SELETTORE ESERCIZIO (per importare in scheda)
+// SELETTORE ESERCIZIO
 // ============================================
 function getMarkerMuscoloPrimaDi(posizione) {
   const s = getS();
@@ -576,7 +605,7 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
 
   const listaFiltrata = filtro === 'Tutti'
     ? catalogo
-    : catalogo.filter(e => e.muscolo === filtro);
+    : catalogo.filter(e => (e.muscoli || []).includes(filtro));
 
   const chips = ['Tutti', ...MUSCOLI].map(m => `
     <button class="muscolo-chip ${m === filtro ? 'active' : ''}"
@@ -610,12 +639,12 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
 }
 
 function renderEsercizioCardSelezionabile(e, nRighe) {
-  const colore = MUSCOLI_COLORI[e.muscolo] || '#666';
-  const textColor = getTextColorForBg(colore);
   const foto = getFotoPrincipale(e);
   const thumb = foto
-    ? `<img src="${escapeHtml(foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml(e.muscolo)}</span>'">`
-    : `<span>${escapeHtml(e.muscolo)}</span>`;
+    ? `<img src="${escapeHtml(foto)}" alt="${escapeHtml(e.nome)}" onerror="this.style.display='none'; this.parentElement.classList.add('no-img'); this.parentElement.innerHTML='<span>${escapeHtml((e.muscoli && e.muscoli[0]) || '')}</span>'">`
+    : `<span>${escapeHtml((e.muscoli && e.muscoli[0]) || '')}</span>`;
+
+  const badges = renderBadgesMuscolo(e.muscoli);
 
   return `
     <div class="esercizio-card selezionabile"
@@ -623,7 +652,7 @@ function renderEsercizioCardSelezionabile(e, nRighe) {
       <div class="esercizio-thumb ${foto ? '' : 'no-img'}">${thumb}</div>
       <div class="esercizio-card-body">
         <div class="esercizio-nome">${escapeHtml(e.nome)}</div>
-        <span class="muscolo-badge" style="background:${colore}; color:${textColor}">${escapeHtml(e.muscolo)}</span>
+        <div class="muscolo-badges-row">${badges}</div>
       </div>
     </div>
   `;
@@ -697,6 +726,13 @@ function getNomeBloccoEsercizio(b) {
     return ex ? ex.nome : (b.nome || '[esercizio rimosso]');
   }
   return b.nome || '';
+}
+
+// Restituisce la miniatura (URL) dell'esercizio collegato al blocco, se presente
+function getFotoBloccoEsercizio(b) {
+  if (!b.esercizioId) return '';
+  const ex = catalogo.find(e => e.id === b.esercizioId);
+  return ex ? getFotoPrincipale(ex) : '';
 }
 
 // ============================================
@@ -840,6 +876,7 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
     const note = b.note || [];
     const numRows = b.rows || 1;
     const isCatalogExercise = !!b.esercizioId;
+    const fotoThumb = getFotoBloccoEsercizio(b);
 
     for (let r = 0; r < numRows; r++) {
       rows += `<tr>`;
@@ -847,9 +884,19 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
       if (r === 0) {
         const nomeDisabilitato = !isEditMode || isCatalogExercise;
         const nomeOninput = isCatalogExercise ? '' : `oninput="updateField(${i}, 'nome', this.value)"`;
+
+        // Miniatura (se c'è) + input del nome in un wrapper flex
+        const thumbHtml = fotoThumb
+          ? `<img class="ex-thumb-scheda" src="${escapeHtml(fotoThumb)}" alt=""
+                  onerror="this.style.display='none'">`
+          : '';
+
         rows += `<td rowspan="${numRows}" class="col-esercizio">
-          <input value="${escapeHtml(nome)}" data-field="nome" data-index="${i}"
-          ${nomeDisabilitato ? 'disabled' : ''} ${nomeOninput}>
+          <div class="ex-cell-wrapper">
+            ${thumbHtml}
+            <input value="${escapeHtml(nome)}" data-field="nome" data-index="${i}"
+            ${nomeDisabilitato ? 'disabled' : ''} ${nomeOninput}>
+          </div>
          </td>`;
       }
 
