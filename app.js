@@ -66,31 +66,25 @@ function normalizzaCatalogo() {
   catalogo.forEach(normalizzaEsercizio);
 }
 
-// Ordina il catalogo per gruppo muscolare (seguendo l'ordine di MUSCOLI),
-// mantenendo l'ordine di inserimento all'interno dello stesso gruppo.
 function ordinaCatalogo() {
   if (!Array.isArray(catalogo)) return;
 
-  // Indice del gruppo muscolare principale (il primo di "muscoli")
-  // che compare in MUSCOLI. Se nessuno compare, va in fondo.
   const indiceGruppo = (ex) => {
     const muscoli = ex.muscoli || [];
     for (const m of muscoli) {
       const idx = MUSCOLI.indexOf(m);
       if (idx !== -1) return idx;
     }
-    return MUSCOLI.length; // sconosciuto → in fondo
+    return MUSCOLI.length;
   };
 
-  // Sort stabile: JS moderno garantisce stabilità, ma per sicurezza
-  // salviamo l'indice originale come tie-breaker.
   catalogo = catalogo
     .map((ex, i) => ({ ex, i }))
     .sort((a, b) => {
       const ga = indiceGruppo(a.ex);
       const gb = indiceGruppo(b.ex);
       if (ga !== gb) return ga - gb;
-      return a.i - b.i; // ordine di inserimento all'interno del gruppo
+      return a.i - b.i;
     })
     .map(o => o.ex);
 }
@@ -166,7 +160,6 @@ async function init() {
     }
   }
 
-  // Normalizza + ordina il catalogo (retrocompatibilità muscolo → muscoli)
   normalizzaCatalogo();
   ordinaCatalogo();
   saveLocal();
@@ -470,15 +463,23 @@ function mostraFormEsercizio(id) {
 
   const fotoStart = ex ? (ex.fotoStart || ex.foto || '') : '';
   const fotoPeak  = ex ? (ex.fotoPeak || '') : '';
+  const nomeValue = ex ? (ex.nome || '') : '';
 
   app.innerHTML = `
     <div class="esercizio-form-page">
       <button onclick="${backAction}">← Annulla</button>
-      <h2>${ex ? 'Modifica esercizio' : 'Nuovo esercizio'}</h2>
-      <form onsubmit="salvaEsercizio(event)" class="form-esercizio">
-        <label>Nome *
-          <input type="text" id="ex-nome" value="${ex ? escapeHtml(ex.nome) : ''}" required>
-        </label>
+      <h2 class="form-title">${ex ? 'Modifica esercizio' : 'Nuovo esercizio'}</h2>
+      <form onsubmit="salvaEsercizio(event)" class="form-esercizio" autocomplete="off">
+        <div class="form-field">
+          <label for="ex-nome">Nome *</label>
+          <input type="text" id="ex-nome" name="ex-nome"
+                 value="${escapeHtml(nomeValue)}"
+                 required
+                 autocomplete="off"
+                 autocorrect="off"
+                 autocapitalize="off"
+                 spellcheck="false">
+        </div>
 
         <fieldset class="muscoli-section">
           <legend>Gruppi muscolari * (seleziona uno o più)</legend>
@@ -509,13 +510,25 @@ function mostraFormEsercizio(id) {
           <div id="ex-foto-peak-preview" class="foto-preview">${fotoPeak ? `<img src="${escapeHtml(fotoPeak)}">` : ''}</div>
         </fieldset>
 
-        <label>Note (opzionale)
+        <div class="form-field">
+          <label for="ex-note">Note (opzionale)</label>
           <textarea id="ex-note" rows="3">${ex ? escapeHtml(ex.note || '') : ''}</textarea>
-        </label>
+        </div>
+
         <button type="submit" class="btn-primary">💾 Salva</button>
       </form>
     </div>
   `;
+
+  // Anti-autofill: dopo il render, forza il valore corretto del campo nome
+  // (alcuni browser/estensioni di traduzione o autofill possono alterarlo).
+  setTimeout(() => {
+    const el = document.getElementById('ex-nome');
+    if (el) {
+      const atteso = ex ? (ex.nome || '') : '';
+      if (el.value !== atteso) el.value = atteso;
+    }
+  }, 50);
 }
 
 function anteprimaFoto(event, tipo) {
@@ -578,7 +591,7 @@ function salvaEsercizio(event) {
     ex.fotoStart = fotoStart;
     ex.fotoPeak = fotoPeak;
     ex.foto = fotoStart;
-    ordinaCatalogo();   // <-- riordina dopo la modifica
+    ordinaCatalogo();
     saveLocal();
     alert('✅ Esercizio aggiornato');
     renderDettaglioEsercizio(ex.id);
@@ -594,7 +607,7 @@ function salvaEsercizio(event) {
       fotoStart: fotoStart,
       fotoPeak: fotoPeak
     });
-    ordinaCatalogo();   // <-- riordina dopo l'aggiunta
+    ordinaCatalogo();
     saveLocal();
     alert('✅ Esercizio creato');
     renderEsercizi();
@@ -606,7 +619,7 @@ function eliminaEsercizio(id) {
   if (!confirm('Eliminare questo esercizio?\nLe schede che lo usano mostreranno "[esercizio rimosso]".')) return;
 
   catalogo = catalogo.filter(e => e.id !== id);
-  ordinaCatalogo();   // <-- riordina dopo la rimozione (opzionale, ma coerente)
+  ordinaCatalogo();
   saveLocal();
   renderEsercizi();
 }
@@ -995,7 +1008,7 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
 }
 
 // ============================================
-// MENU REC (secondi di recupero)
+// MENU REC
 // ============================================
 const REC_OPTIONS = ['30"', '60"', '90"', '120"', '150"'];
 
@@ -1099,7 +1112,7 @@ function serieKey(e, i, r) {
 }
 
 // ============================================
-// AGGIUNTA ESERCIZIO (apre il selettore filtrato)
+// AGGIUNTA ESERCIZIO
 // ============================================
 function addExercise(n) {
   if (currentMode !== 'edit') return;
@@ -1293,7 +1306,7 @@ function eliminaScheda(id) {
 }
 
 // ============================================
-// SALVATAGGIO (locale + cloud)
+// SALVATAGGIO
 // ============================================
 function saveLocal() {
   localStorage.setItem("schede", JSON.stringify({ schede, catalogo }));

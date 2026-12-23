@@ -1318,3 +1318,184 @@ input.rec-input {
 .dettaglio-foto-anim.show-peak .foto-anim-peak {
   opacity: 1;
 }
+/* ============================================
+   BADGE MULTIPLI MUSCOLO (riga di badge)
+   ============================================ */
+.muscolo-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* ============================================
+   BADGE MULTIPLI MUSCOLO (riga di badge)
+   ============================================ */
+.muscolo-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* ============================================
+   CHECKBOX GRUPPI MUSCOLARI NEL FORM ESERCIZIO
+   ============================================ */
+.muscoli-section {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  background: var(--card-bg);
+}
+
+.muscoli-section legend {
+  color: var(--text-light);
+  font-weight: bold;
+  padding: 0 6px;
+  font-size: 14px;
+}
+
+.muscoli-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.muscolo-check-label {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-light);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-button);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.muscolo-check-label:hover {
+  background: var(--bg-button-hover);
+}
+
+.muscolo-check-label input[type="checkbox"] {
+  width: auto !important;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.muscolo-check-label input[type="checkbox"]:checked + span {
+  font-weight: bold;
+  color: #fff;
+}
+
+/* ============================================
+   MINIATURA ESERCIZIO NELLA SCHEDA
+   ============================================ */
+.ex-cell-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.ex-thumb-scheda {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex-shrink: 0;
+  background: #0a1828;
+  border: 1px solid var(--border-color);
+}
+
+.ex-cell-wrapper input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Su mobile: miniatura più piccola */
+@media (max-width: 900px) {
+  .ex-thumb-scheda {
+    width: 24px;
+    height: 24px;
+  }
+  .ex-cell-wrapper {
+    gap: 4px;
+  }
+}
+/* ============================================
+   FIX FORM ESERCIZIO
+   ============================================ */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.form-field label {
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--text-light);
+  cursor: pointer;
+  display: block;
+  text-align: left;
+  flex-direction: unset;
+}
+
+.form-field input[type="text"],
+.form-field textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-button);
+  color: var(--text-light);
+  font-size: 14px;
+  font-family: inherit;
+  box-sizing: border-box;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.form-field input[type="text"]:focus,
+.form-field textarea:focus {
+  outline: 2px solid var(--mode-active-bg);
+}
+
+/* Checkbox muscoli: layout orizzontale forzato, allineamento perfetto */
+.muscolo-check-label,
+.form-esercizio .muscolo-check-label,
+fieldset .muscolo-check-label {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  text-align: left !important;
+  white-space: nowrap;
+  padding: 8px 10px !important;
+}
+
+.muscolo-check-label input[type="checkbox"] {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+  cursor: pointer;
+  accent-color: var(--mode-active-bg);
+}
+
+.muscolo-check-label span {
+  flex: 1;
+  line-height: 1.2;
+  font-size: 13px;
+  text-align: left;
+}
