@@ -465,20 +465,25 @@ function mostraFormEsercizio(id) {
   const fotoPeak  = ex ? (ex.fotoPeak || '') : '';
   const nomeValue = ex ? (ex.nome || '') : '';
 
+  // Nome campo "offuscato" per evitare autofill del browser
+  const CAMPO_NOME = 'gym_ex_title_' + Math.random().toString(36).slice(2, 8);
+
   app.innerHTML = `
     <div class="esercizio-form-page">
       <button onclick="${backAction}">← Annulla</button>
       <h2 class="form-title">${ex ? 'Modifica esercizio' : 'Nuovo esercizio'}</h2>
-      <form onsubmit="salvaEsercizio(event)" class="form-esercizio" autocomplete="off">
+      <form onsubmit="salvaEsercizio(event)" class="form-esercizio" autocomplete="off" novalidate>
         <div class="form-field">
           <label for="ex-nome">Nome *</label>
-          <input type="text" id="ex-nome" name="ex-nome"
+          <input type="text" id="ex-nome" name="${CAMPO_NOME}"
                  value="${escapeHtml(nomeValue)}"
-                 required
-                 autocomplete="off"
+                 autocomplete="new-password"
                  autocorrect="off"
                  autocapitalize="off"
-                 spellcheck="false">
+                 spellcheck="false"
+                 data-lpignore="true"
+                 data-form-type="other"
+                 readonly>
         </div>
 
         <fieldset class="muscoli-section">
@@ -494,7 +499,7 @@ function mostraFormEsercizio(id) {
             <input type="file" accept="image/*" id="ex-foto-start-file" onchange="anteprimaFoto(event, 'start')">
           </label>
           <label>Oppure percorso/URL
-            <input type="text" id="ex-foto-start-url" value="${escapeHtml(fotoStart)}" placeholder="img/esercizi/nome-start.webp">
+            <input type="text" id="ex-foto-start-url" value="${escapeHtml(fotoStart)}" placeholder="img/esercizi/nome-start.webp" autocomplete="off">
           </label>
           <div id="ex-foto-start-preview" class="foto-preview">${fotoStart ? `<img src="${escapeHtml(fotoStart)}">` : ''}</div>
         </fieldset>
@@ -505,14 +510,14 @@ function mostraFormEsercizio(id) {
             <input type="file" accept="image/*" id="ex-foto-peak-file" onchange="anteprimaFoto(event, 'peak')">
           </label>
           <label>Oppure percorso/URL
-            <input type="text" id="ex-foto-peak-url" value="${escapeHtml(fotoPeak)}" placeholder="img/esercizi/nome-peak.webp">
+            <input type="text" id="ex-foto-peak-url" value="${escapeHtml(fotoPeak)}" placeholder="img/esercizi/nome-peak.webp" autocomplete="off">
           </label>
           <div id="ex-foto-peak-preview" class="foto-preview">${fotoPeak ? `<img src="${escapeHtml(fotoPeak)}">` : ''}</div>
         </fieldset>
 
         <div class="form-field">
           <label for="ex-note">Note (opzionale)</label>
-          <textarea id="ex-note" rows="3">${ex ? escapeHtml(ex.note || '') : ''}</textarea>
+          <textarea id="ex-note" rows="3" autocomplete="off">${ex ? escapeHtml(ex.note || '') : ''}</textarea>
         </div>
 
         <button type="submit" class="btn-primary">💾 Salva</button>
@@ -520,15 +525,30 @@ function mostraFormEsercizio(id) {
     </div>
   `;
 
-  // Anti-autofill: dopo il render, forza il valore corretto del campo nome
-  // (alcuni browser/estensioni di traduzione o autofill possono alterarlo).
-  setTimeout(() => {
-    const el = document.getElementById('ex-nome');
-    if (el) {
-      const atteso = ex ? (ex.nome || '') : '';
-      if (el.value !== atteso) el.value = atteso;
-    }
-  }, 50);
+  // Anti-autofill: input parte readonly, si sblocca al primo focus/click
+  // così il browser non può pre-compilarlo e il valore iniziale è garantito.
+  const nomeEl = document.getElementById('ex-nome');
+  if (nomeEl) {
+    const sblocca = () => {
+      nomeEl.removeAttribute('readonly');
+      nomeEl.focus();
+    };
+    nomeEl.addEventListener('mousedown', sblocca, { once: true });
+    nomeEl.addEventListener('touchstart', sblocca, { once: true, passive: true });
+    nomeEl.addEventListener('focus', sblocca, { once: true });
+    // Fallback: se dopo 300ms l'utente non ha interagito, sblocca comunque
+    setTimeout(() => {
+      if (nomeEl.hasAttribute('readonly')) {
+        nomeEl.removeAttribute('readonly');
+      }
+    }, 300);
+    // Forza il valore corretto DOPO che il browser ha tentato l'autofill
+    setTimeout(() => {
+      if (document.activeElement !== nomeEl) {
+        nomeEl.value = nomeValue;
+      }
+    }, 150);
+  }
 }
 
 function anteprimaFoto(event, tipo) {
