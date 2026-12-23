@@ -1499,3 +1499,184 @@ fieldset .muscolo-check-label {
   font-size: 13px;
   text-align: left;
 }
+/* ============================================
+   THUMB CLICCABILE NELLA SCHEDA
+   ============================================ */
+.ex-thumb-scheda.ex-thumb-cliccabile {
+  cursor: zoom-in;
+  transition: transform 0.15s, filter 0.15s;
+}
+
+.ex-thumb-scheda.ex-thumb-cliccabile:hover {
+  transform: scale(1.08);
+  filter: brightness(1.15);
+}
+
+/* ============================================
+   POPUP ANTEPRIMA ESERCIZIO (overlay + immagine)
+   ============================================ */
+.popup-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+  animation: popupFadeIn 0.15s ease-out;
+}
+
+@keyframes popupFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* La "finestra" è grande quanto l'immagine: niente sfondo, niente padding */
+.popup-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 92vw;
+  max-height: 88vh;
+  animation: popupZoomIn 0.18s ease-out;
+}
+
+@keyframes popupZoomIn {
+  from { transform: scale(0.92); opacity: 0; }
+  to   { transform: scale(1);    opacity: 1; }
+}
+
+/* Bottone X in alto a destra, sopra l'immagine */
+.popup-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.9);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  z-index: 2;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  transition: background 0.15s, transform 0.15s;
+}
+
+.popup-close:hover {
+  background: #c0392b;
+  transform: scale(1.1);
+}
+
+/* Contenitore immagine: si adatta all'immagine, senza sfondo */
+.popup-media {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+.popup-foto-singola {
+  display: block;
+  max-width: 92vw;
+  max-height: 88vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+}
+
+/* Animazione start↔peak: le due immagini occupano lo stesso spazio */
+.popup-media-anim {
+  position: relative;
+  width: auto;
+  height: auto;
+  /* La dimensione è determinata dall'immagine "start" (prima nel DOM).
+     Le due immagini sono sovrapposte con position:absolute,
+     quindi serve un wrapper con dimensioni fisse basate su start. */
+}
+
+.popup-media-anim img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.15s linear;
+  display: block;
+}
+
+/* Per far sì che il contenitore abbia la dimensione dell'immagine,
+   usiamo start come elemento "in flow" e peak come overlay assoluto */
+.popup-media-anim .popup-anim-start {
+  position: relative;
+  display: block;
+  max-width: 92vw;
+  max-height: 88vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+  opacity: 1;
+}
+
+.popup-media-anim .popup-anim-peak {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.popup-media-anim.show-peak .popup-anim-start {
+  opacity: 0;
+}
+
+.popup-media-anim.show-peak .popup-anim-peak {
+  opacity: 1;
+}
+
+/* Fallback se non ci sono foto: mostra il nome */
+.popup-no-img {
+  background: linear-gradient(135deg, #10233f 0%, #1a3050 100%);
+  color: var(--text-light);
+  padding: 60px 40px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: bold;
+  text-align: center;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+}
+
+@media (max-width: 900px) {
+  .popup-close {
+    top: -10px;
+    right: -10px;
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+  .popup-foto-singola,
+  .popup-media-anim .popup-anim-start {
+    border-radius: 6px;
+  }
+}

@@ -440,6 +440,100 @@ function fermaAnimazioneEsercizio() {
 }
 
 // ============================================
+// POPUP ANTEPRIMA ESERCIZIO (dalla scheda)
+// ============================================
+let _popupAnimTimer = null;
+let _popupEscHandler = null;
+
+function apriPopupEsercizio(esercizioId) {
+  const ex = catalogo.find(e => e.id === esercizioId);
+  if (!ex) return;
+
+  chiudiPopupEsercizio();
+
+  const start = ex.fotoStart || ex.foto || '';
+  const peak = ex.fotoPeak || '';
+  const haAnimazione = !!(start && peak && start !== peak);
+
+  const overlay = document.createElement('div');
+  overlay.id = 'popupEsercizioOverlay';
+  overlay.className = 'popup-overlay';
+
+  const box = document.createElement('div');
+  box.className = 'popup-box';
+  box.id = 'popupEsercizioBox';
+
+  // Pulsante chiusura X
+  const btnClose = document.createElement('button');
+  btnClose.className = 'popup-close';
+  btnClose.innerHTML = '✕';
+  btnClose.setAttribute('aria-label', 'Chiudi');
+  btnClose.onclick = (e) => {
+    e.stopPropagation();
+    chiudiPopupEsercizio();
+  };
+  box.appendChild(btnClose);
+
+  // Contenuto immagine
+  const media = document.createElement('div');
+  media.className = 'popup-media';
+
+  if (haAnimazione) {
+    media.classList.add('popup-media-anim');
+    media.id = 'popupAnim';
+    media.innerHTML = `
+      <img class="popup-anim-start" src="${escapeHtml(start)}" alt="${escapeHtml(ex.nome)}">
+      <img class="popup-anim-peak" src="${escapeHtml(peak)}" alt="${escapeHtml(ex.nome)}">
+    `;
+  } else if (start) {
+    media.innerHTML = `<img class="popup-foto-singola" src="${escapeHtml(start)}" alt="${escapeHtml(ex.nome)}"
+                            onerror="this.style.display='none'; this.parentElement.classList.add('popup-no-img'); this.parentElement.innerHTML='<span>${escapeHtml(ex.nome)}</span>'">`;
+  } else {
+    media.classList.add('popup-no-img');
+    media.innerHTML = `<span>${escapeHtml(ex.nome)}</span>`;
+  }
+
+  box.appendChild(media);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+
+  // Click sullo sfondo chiude (ma non se clicchi dentro box)
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) chiudiPopupEsercizio();
+  });
+
+  // ESC chiude
+  _popupEscHandler = (e) => {
+    if (e.key === 'Escape') chiudiPopupEsercizio();
+  };
+  document.addEventListener('keydown', _popupEscHandler);
+
+  // Avvia animazione start↔peak
+  if (haAnimazione) {
+    let mostraPeak = false;
+    _popupAnimTimer = setInterval(() => {
+      const cont = document.getElementById('popupAnim');
+      if (!cont) { chiudiPopupEsercizio(); return; }
+      mostraPeak = !mostraPeak;
+      cont.classList.toggle('show-peak', mostraPeak);
+    }, 800);
+  }
+}
+
+function chiudiPopupEsercizio() {
+  if (_popupAnimTimer) {
+    clearInterval(_popupAnimTimer);
+    _popupAnimTimer = null;
+  }
+  if (_popupEscHandler) {
+    document.removeEventListener('keydown', _popupEscHandler);
+    _popupEscHandler = null;
+  }
+  const overlay = document.getElementById('popupEsercizioOverlay');
+  if (overlay) overlay.remove();
+}
+
+// ============================================
 // FORM CREA/MODIFICA ESERCIZIO
 // ============================================
 function mostraFormEsercizio(id) {
@@ -465,7 +559,6 @@ function mostraFormEsercizio(id) {
   const fotoPeak  = ex ? (ex.fotoPeak || '') : '';
   const nomeValue = ex ? (ex.nome || '') : '';
 
-  // Nome campo "offuscato" per evitare autofill del browser
   const CAMPO_NOME = 'gym_ex_title_' + Math.random().toString(36).slice(2, 8);
 
   app.innerHTML = `
@@ -525,8 +618,6 @@ function mostraFormEsercizio(id) {
     </div>
   `;
 
-  // Anti-autofill: input parte readonly, si sblocca al primo focus/click
-  // così il browser non può pre-compilarlo e il valore iniziale è garantito.
   const nomeEl = document.getElementById('ex-nome');
   if (nomeEl) {
     const sblocca = () => {
@@ -536,13 +627,11 @@ function mostraFormEsercizio(id) {
     nomeEl.addEventListener('mousedown', sblocca, { once: true });
     nomeEl.addEventListener('touchstart', sblocca, { once: true, passive: true });
     nomeEl.addEventListener('focus', sblocca, { once: true });
-    // Fallback: se dopo 300ms l'utente non ha interagito, sblocca comunque
     setTimeout(() => {
       if (nomeEl.hasAttribute('readonly')) {
         nomeEl.removeAttribute('readonly');
       }
     }, 300);
-    // Forza il valore corretto DOPO che il browser ha tentato l'autofill
     setTimeout(() => {
       if (document.activeElement !== nomeEl) {
         nomeEl.value = nomeValue;
@@ -944,10 +1033,19 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
         const nomeDisabilitato = !isEditMode || isCatalogExercise;
         const nomeOninput = isCatalogExercise ? '' : `oninput="updateField(${i}, 'nome', this.value)"`;
 
-        const thumbHtml = fotoThumb
-          ? `<img class="ex-thumb-scheda" src="${escapeHtml(fotoThumb)}" alt=""
-                  onerror="this.style.display='none'">`
-          : '';
+        // Thumb cliccabile solo se l'esercizio esiste nel catalogo
+        let thumbHtml = '';
+        if (fotoThumb) {
+          if (b.esercizioId) {
+            thumbHtml = `<img class="ex-thumb-scheda ex-thumb-cliccabile" src="${escapeHtml(fotoThumb)}" alt=""
+                  title="Ingrandisci"
+                  onclick="event.stopPropagation(); apriPopupEsercizio('${escapeHtml(b.esercizioId)}')"
+                  onerror="this.style.display='none'">`;
+          } else {
+            thumbHtml = `<img class="ex-thumb-scheda" src="${escapeHtml(fotoThumb)}" alt=""
+                  onerror="this.style.display='none'">`;
+          }
+        }
 
         rows += `<td rowspan="${numRows}" class="col-esercizio">
           <div class="ex-cell-wrapper">
