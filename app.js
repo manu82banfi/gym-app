@@ -164,9 +164,85 @@ async function init() {
   ordinaCatalogo();
   saveLocal();
 
+  // Controlla se l'URL contiene #scheda=<id> (link condiviso)
+  const sharedId = getSharedSchedaIdFromUrl();
+  if (sharedId !== null) {
+    const s = schede.find(x => String(x.id) === String(sharedId));
+    if (s) {
+      attiva = s.id;
+      setMode('read');
+      updateModeUI();
+      updateMobileModeUI();
+      renderScheda();
+      return;
+    } else {
+      // Scheda non trovata: mostra messaggio e vai alla home
+      renderHome();
+      updateModeUI();
+      updateMobileModeUI();
+      const app = document.getElementById('app');
+      if (app) {
+        const msg = document.createElement('div');
+        msg.style.cssText = 'color:var(--text-light); text-align:center; padding:40px 20px; font-size:16px;';
+        msg.innerHTML = '⚠️ Scheda non trovata.<br><small style="opacity:0.7">Potrebbe essere stata eliminata o il link non è più valido.</small>';
+        app.appendChild(msg);
+      }
+      return;
+    }
+  }
+
   renderHome();
   updateModeUI();
   updateMobileModeUI();
+}
+
+// ============================================
+// LINK CONDIVISIBILE
+// ============================================
+function getSharedSchedaIdFromUrl() {
+  const hash = window.location.hash || '';
+  const match = hash.match(/scheda=([^&]+)/);
+  if (!match) return null;
+  return decodeURIComponent(match[1]);
+}
+
+function buildSharedLink(schedaId) {
+  const base = window.location.origin + window.location.pathname;
+  return `${base}#scheda=${encodeURIComponent(schedaId)}`;
+}
+
+async function copiaLinkScheda(schedaId) {
+  if (schedaId === null || schedaId === undefined) {
+    alert('Apri prima una scheda');
+    return;
+  }
+  const s = schede.find(x => x.id === schedaId);
+  if (!s) {
+    alert('Scheda non trovata');
+    return;
+  }
+  const link = buildSharedLink(schedaId);
+
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(link);
+      alert('🔗 Link copiato negli appunti!\n\n' + link);
+    } else {
+      // Fallback per browser vecchi / contesti non sicuri
+      const ta = document.createElement('textarea');
+      ta.value = link;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      alert('🔗 Link copiato negli appunti!\n\n' + link);
+    }
+  } catch (err) {
+    // Se anche il fallback fallisce, mostra il link così l'utente lo copia a mano
+    prompt('Copia questo link manualmente:', link);
+  }
 }
 
 // ============================================
@@ -215,6 +291,10 @@ function vaiEsercizi() {
 
 function tornaHome() {
   attiva = null;
+  // Rimuove eventuale #scheda=... dall'URL
+  if (window.location.hash) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
   setMode('edit');
   renderHome();
   updateModeUI();
@@ -1415,6 +1495,7 @@ function elencoSchede() {
             <button onclick="copia(${s.id})">Copia</button>
             <button onclick="eliminaScheda(${s.id})">Elimina</button>
           ` : ''}
+          <button onclick="copiaLinkScheda(${s.id})">🔗 Copia link</button>
         </div>
       `).join("")}
     </div>

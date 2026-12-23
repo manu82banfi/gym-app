@@ -75,6 +75,7 @@
         <span onclick="setMode('read')" id="mode-read" class="mode-option">👁 Lettura</span>
         <span onclick="setMode('edit')" id="mode-edit" class="mode-option active">✏️ Modifica</span>
         <span onclick="setMode('train')" id="mode-train" class="mode-option">💪 Allenamento</span>
+	<span onclick="copiaLinkScheda(attiva)" class="mode-option">🔗 Copia link</span>
       </div>
     </div>
 
@@ -99,6 +100,7 @@
           <div onclick="setMode('read'); closeMobileModeMenu()" id="mobile-mode-read">👁 Lettura</div>
           <div onclick="setMode('edit'); closeMobileModeMenu()" id="mobile-mode-edit">✏️ Modifica</div>
           <div onclick="setMode('train'); closeMobileModeMenu()" id="mobile-mode-train">💪 Allenamento</div>
+	  <div onclick="copiaLinkScheda(attiva); closeMobileModeMenu()">🔗 Copia link</div>
         </div>
       </div>
 
