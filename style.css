@@ -1721,3 +1721,53 @@ fieldset .muscolo-check-label {
    il popup-box ha display inline-flex column, quindi i figli
    (media + link) si adattano alla larghezza del contenuto più largo.
    Con align-items: stretch il link si estende alla stessa larghezza. */
+/* ============================================
+   TITOLO ORDINABILE (clic per cambiare ordinamento interno)
+   ============================================ */
+.titolo-ordinabile {
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s, color 0.15s;
+  border-radius: 6px;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.titolo-ordinabile:hover {
+  background: var(--bg-button);
+  color: #fff;
+}
+
+.titolo-ordinabile:active {
+  transform: scale(0.98);
+}
+
+.ord-icona {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--mode-active-bg);
+  color: #fff;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .titolo-ordinabile {
+    font-size: 16px;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .ord-icona {
+    min-width: 20px;
+    height: 20px;
+    font-size: 12px;
+  }
+}

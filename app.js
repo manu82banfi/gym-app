@@ -5,6 +5,7 @@ let attiva = null;
 let currentMode = 'edit';
 let filtroMuscolo = 'Tutti';
 let esercizioInModifica = null;
+let ordinamentoInterno = 'az'; // 'az' | 'za' | 'inserimento'
 
 // ============================================
 // CONFIGURAZIONE MARKER
@@ -78,15 +79,68 @@ function ordinaCatalogo() {
     return MUSCOLI.length;
   };
 
+  // Confronto per il secondo livello (interno al gruppo)
+  const confrontoInterno = (a, b) => {
+    if (ordinamentoInterno === 'az') {
+      return a.ex.nome.localeCompare(b.ex.nome, 'it', { sensitivity: 'base' });
+    } else if (ordinamentoInterno === 'za') {
+      return b.ex.nome.localeCompare(a.ex.nome, 'it', { sensitivity: 'base' });
+    } else {
+      // 'inserimento': mantiene l'ordine originale
+      return a.i - b.i;
+    }
+  };
+
   catalogo = catalogo
     .map((ex, i) => ({ ex, i }))
     .sort((a, b) => {
       const ga = indiceGruppo(a.ex);
       const gb = indiceGruppo(b.ex);
       if (ga !== gb) return ga - gb;
-      return a.i - b.i;
+      return confrontoInterno(a, b);
     })
     .map(o => o.ex);
+}
+
+// ============================================
+// ORDINAMENTO INTERNO (ciclo sul titolo)
+// ============================================
+function getOrdinamentoLabel() {
+  if (ordinamentoInterno === 'az') return '↑';
+  if (ordinamentoInterno === 'za') return '↓';
+  return '⏱';
+}
+
+function ciclaOrdinamentoInterno() {
+  if (ordinamentoInterno === 'az') ordinamentoInterno = 'za';
+  else if (ordinamentoInterno === 'za') ordinamentoInterno = 'inserimento';
+  else ordinamentoInterno = 'az';
+
+  try {
+    localStorage.setItem('ordinamentoInterno', ordinamentoInterno);
+  } catch (e) {}
+
+  ordinaCatalogo();
+  saveLocal();
+
+  // Ri-renderizza la pagina corrente in base a dove siamo
+  const s = getS();
+  const inSelettore = document.querySelector('.esercizi-header h2') &&
+                      document.querySelector('.esercizi-header h2').textContent.includes('Seleziona esercizio');
+
+  if (inSelettore) {
+    // Siamo nel selettore esercizio (aggiunta a scheda)
+    // Ricostruisce il selettore con lo stesso numero di righe
+    const nRighe = window._selettoreNRighe || 1;
+    const filtro = filtroMuscolo || 'Tutti';
+    apriSelettoreEsercizio(nRighe, filtro);
+  } else if (attiva && document.querySelector('.container')) {
+    // Siamo nella scheda: non c'è ordinamento esercizi visibile, nulla da fare
+    renderScheda();
+  } else {
+    // Pagina Esercizi standard
+    renderEsercizi();
+  }
 }
 
 // ============================================
@@ -116,6 +170,14 @@ function renderMobileMarkerItems() {
 async function init() {
   renderMarkerDropdown();
   renderMobileMarkerItems();
+
+  // Carica preferenza ordinamento interno
+  try {
+    const saved = localStorage.getItem('ordinamentoInterno');
+    if (saved === 'az' || saved === 'za' || saved === 'inserimento') {
+      ordinamentoInterno = saved;
+    }
+  } catch (e) {}
 
   const cloud = await caricaCloud();
 
@@ -176,7 +238,6 @@ async function init() {
       renderScheda();
       return;
     } else {
-      // Scheda non trovata: mostra messaggio e vai alla home
       renderHome();
       updateModeUI();
       updateMobileModeUI();
@@ -228,7 +289,6 @@ async function copiaLinkScheda(schedaId) {
       await navigator.clipboard.writeText(link);
       alert('🔗 Link copiato negli appunti!\n\n' + link);
     } else {
-      // Fallback per browser vecchi / contesti non sicuri
       const ta = document.createElement('textarea');
       ta.value = link;
       ta.style.position = 'fixed';
@@ -240,7 +300,6 @@ async function copiaLinkScheda(schedaId) {
       alert('🔗 Link copiato negli appunti!\n\n' + link);
     }
   } catch (err) {
-    // Se anche il fallback fallisce, mostra il link così l'utente lo copia a mano
     prompt('Copia questo link manualmente:', link);
   }
 }
@@ -291,7 +350,6 @@ function vaiEsercizi() {
 
 function tornaHome() {
   attiva = null;
-  // Rimuove eventuale #scheda=... dall'URL
   if (window.location.hash) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }
@@ -400,7 +458,10 @@ function renderEsercizi() {
   app.innerHTML = `
     <div class="esercizi-page">
       <div class="esercizi-header">
-        <h2>Esercizi (${listaFiltrata.length})</h2>
+        <h2 class="titolo-ordinabile" onclick="ciclaOrdinamentoInterno()"
+            title="Clicca per cambiare ordinamento interno ai gruppi">
+          Esercizi (${listaFiltrata.length}) <span class="ord-icona">${getOrdinamentoLabel()}</span>
+        </h2>
         ${currentMode === 'edit' ? `<button onclick="mostraFormEsercizio()">➕ Nuovo esercizio</button>` : ''}
       </div>
       <div class="filtro-muscoli">${chips}</div>
@@ -544,7 +605,6 @@ function apriPopupEsercizio(esercizioId) {
   box.className = 'popup-box';
   box.id = 'popupEsercizioBox';
 
-  // Pulsante chiusura X
   const btnClose = document.createElement('button');
   btnClose.className = 'popup-close';
   btnClose.innerHTML = '✕';
@@ -555,7 +615,6 @@ function apriPopupEsercizio(esercizioId) {
   };
   box.appendChild(btnClose);
 
-  // Contenuto immagine
   const media = document.createElement('div');
   media.className = 'popup-media';
 
@@ -576,7 +635,6 @@ function apriPopupEsercizio(esercizioId) {
 
   box.appendChild(media);
 
-  // Linguetta "Guarda video" sotto l'immagine (solo se esiste videoUrl)
   if (videoUrl) {
     const link = document.createElement('a');
     link.className = 'popup-video-link';
@@ -591,18 +649,15 @@ function apriPopupEsercizio(esercizioId) {
   overlay.appendChild(box);
   document.body.appendChild(overlay);
 
-  // Click sullo sfondo chiude (ma non se clicchi dentro box)
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) chiudiPopupEsercizio();
   });
 
-  // ESC chiude
   _popupEscHandler = (e) => {
     if (e.key === 'Escape') chiudiPopupEsercizio();
   };
   document.addEventListener('keydown', _popupEscHandler);
 
-  // Avvia animazione start↔peak
   if (haAnimazione) {
     let mostraPeak = false;
     _popupAnimTimer = setInterval(() => {
@@ -855,6 +910,9 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
   if (currentMode !== 'edit') return;
   toolbar(false);
 
+  // Salva il numero di righe per il ciclo di ordinamento
+  window._selettoreNRighe = nRighe || 1;
+
   const filtro = muscoloFiltro || 'Tutti';
 
   const listaFiltrata = filtro === 'Tutti'
@@ -874,7 +932,10 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
     <div class="esercizi-page">
       <div class="esercizi-header">
         <button onclick="renderScheda()">← Annulla</button>
-        <h2>Seleziona esercizio</h2>
+        <h2 class="titolo-ordinabile" onclick="ciclaOrdinamentoInterno()"
+            title="Clicca per cambiare ordinamento interno ai gruppi">
+          Seleziona esercizio <span class="ord-icona">${getOrdinamentoLabel()}</span>
+        </h2>
         ${filtro !== 'Tutti' ? `<p style="color:var(--text-light); font-size:12px; margin:4px 0;">Filtro automatico: <strong>${escapeHtml(filtro)}</strong></p>` : ''}
       </div>
       <div class="filtro-muscoli">${chips}</div>
