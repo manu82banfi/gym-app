@@ -5,7 +5,7 @@ let attiva = null;
 let currentMode = 'edit';
 let filtroMuscolo = 'Tutti';
 let esercizioInModifica = null;
-let ordinamentoInterno = 'az'; // 'az' | 'za' | 'inserimento'
+let ordinamentoInterno = 'az'; // 'az' | 'za' | 'inserimento-fondo' | 'inserimento-cima'
 
 // ============================================
 // CONFIGURAZIONE MARKER
@@ -85,8 +85,12 @@ function ordinaCatalogo() {
       return a.ex.nome.localeCompare(b.ex.nome, 'it', { sensitivity: 'base' });
     } else if (ordinamentoInterno === 'za') {
       return b.ex.nome.localeCompare(a.ex.nome, 'it', { sensitivity: 'base' });
+    } else if (ordinamentoInterno === 'inserimento-cima') {
+      // Recenti in cima = ordine di inserimento invertito
+      return b.i - a.i;
     } else {
-      // 'inserimento': mantiene l'ordine originale
+      // 'inserimento-fondo' (default per retrocompatibilità)
+      // Ordine di inserimento originale: i nuovi in basso
       return a.i - b.i;
     }
   };
@@ -108,12 +112,14 @@ function ordinaCatalogo() {
 function getOrdinamentoLabel() {
   if (ordinamentoInterno === 'az') return '↑';
   if (ordinamentoInterno === 'za') return '↓';
-  return '⏱';
+  if (ordinamentoInterno === 'inserimento-cima') return '⏱↑';
+  return '⏱↓'; // inserimento-fondo
 }
 
 function ciclaOrdinamentoInterno() {
   if (ordinamentoInterno === 'az') ordinamentoInterno = 'za';
-  else if (ordinamentoInterno === 'za') ordinamentoInterno = 'inserimento';
+  else if (ordinamentoInterno === 'za') ordinamentoInterno = 'inserimento-fondo';
+  else if (ordinamentoInterno === 'inserimento-fondo') ordinamentoInterno = 'inserimento-cima';
   else ordinamentoInterno = 'az';
 
   try {
@@ -124,21 +130,16 @@ function ciclaOrdinamentoInterno() {
   saveLocal();
 
   // Ri-renderizza la pagina corrente in base a dove siamo
-  const s = getS();
   const inSelettore = document.querySelector('.esercizi-header h2') &&
                       document.querySelector('.esercizi-header h2').textContent.includes('Seleziona esercizio');
 
   if (inSelettore) {
-    // Siamo nel selettore esercizio (aggiunta a scheda)
-    // Ricostruisce il selettore con lo stesso numero di righe
     const nRighe = window._selettoreNRighe || 1;
     const filtro = filtroMuscolo || 'Tutti';
     apriSelettoreEsercizio(nRighe, filtro);
   } else if (attiva && document.querySelector('.container')) {
-    // Siamo nella scheda: non c'è ordinamento esercizi visibile, nulla da fare
     renderScheda();
   } else {
-    // Pagina Esercizi standard
     renderEsercizi();
   }
 }
@@ -171,10 +172,11 @@ async function init() {
   renderMarkerDropdown();
   renderMobileMarkerItems();
 
-  // Carica preferenza ordinamento interno
+  // Carica preferenza ordinamento interno (retrocompatibile con 'inserimento')
   try {
-    const saved = localStorage.getItem('ordinamentoInterno');
-    if (saved === 'az' || saved === 'za' || saved === 'inserimento') {
+    let saved = localStorage.getItem('ordinamentoInterno');
+    if (saved === 'inserimento') saved = 'inserimento-fondo';
+    if (saved === 'az' || saved === 'za' || saved === 'inserimento-fondo' || saved === 'inserimento-cima') {
       ordinamentoInterno = saved;
     }
   } catch (e) {}
@@ -910,7 +912,6 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
   if (currentMode !== 'edit') return;
   toolbar(false);
 
-  // Salva il numero di righe per il ciclo di ordinamento
   window._selettoreNRighe = nRighe || 1;
 
   const filtro = muscoloFiltro || 'Tutti';
