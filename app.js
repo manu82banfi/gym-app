@@ -1334,10 +1334,40 @@ function apriMenuRec(event, i) {
   menu.appendChild(altro);
 
   document.body.appendChild(menu);
+
+  // Posizionamento intelligente: prima sotto, poi sopra se non c'è spazio
   const rect = el.getBoundingClientRect();
   menu.style.position = 'fixed';
-  menu.style.top = (rect.bottom + 4) + 'px';
-  menu.style.left = rect.left + 'px';
+  menu.style.left = '0px';
+  menu.style.top = '0px';
+
+  // Misura il menu dopo che è nel DOM (offsetWidth/Height funzionano)
+  const menuW = menu.offsetWidth;
+  const menuH = menu.offsetHeight;
+  const gap = 4;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  // Preferenza: sotto il campo
+  let top = rect.bottom + gap;
+  // Se sotto non c'è spazio, apri sopra
+  if (top + menuH > vh - 8) {
+    top = rect.top - menuH - gap;
+  }
+  // Se anche sopra non c'è spazio (menu enorme), clamp dentro viewport
+  if (top < 8) top = 8;
+  if (top + menuH > vh - 8) top = vh - menuH - 8;
+
+  // Orizzontale: prova ad allineare a sinistra del campo
+  let left = rect.left;
+  // Se esce a destra, sposta a sinistra
+  if (left + menuW > vw - 8) {
+    left = vw - menuW - 8;
+  }
+  if (left < 8) left = 8;
+
+  menu.style.top = top + 'px';
+  menu.style.left = left + 'px';
 
   setTimeout(() => {
     document.addEventListener('click', function closeRec(e) {
