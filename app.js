@@ -79,18 +79,14 @@ function ordinaCatalogo() {
     return MUSCOLI.length;
   };
 
-  // Confronto per il secondo livello (interno al gruppo)
   const confrontoInterno = (a, b) => {
     if (ordinamentoInterno === 'az') {
       return a.ex.nome.localeCompare(b.ex.nome, 'it', { sensitivity: 'base' });
     } else if (ordinamentoInterno === 'za') {
       return b.ex.nome.localeCompare(a.ex.nome, 'it', { sensitivity: 'base' });
     } else if (ordinamentoInterno === 'inserimento-cima') {
-      // Recenti in cima = ordine di inserimento invertito
       return b.i - a.i;
     } else {
-      // 'inserimento-fondo' (default per retrocompatibilità)
-      // Ordine di inserimento originale: i nuovi in basso
       return a.i - b.i;
     }
   };
@@ -113,7 +109,7 @@ function getOrdinamentoLabel() {
   if (ordinamentoInterno === 'az') return '↑';
   if (ordinamentoInterno === 'za') return '↓';
   if (ordinamentoInterno === 'inserimento-cima') return '⏱↑';
-  return '⏱↓'; // inserimento-fondo
+  return '⏱↓';
 }
 
 function ciclaOrdinamentoInterno() {
@@ -129,7 +125,6 @@ function ciclaOrdinamentoInterno() {
   ordinaCatalogo();
   saveLocal();
 
-  // Ri-renderizza la pagina corrente in base a dove siamo
   const inSelettore = document.querySelector('.esercizi-header h2') &&
                       document.querySelector('.esercizi-header h2').textContent.includes('Seleziona esercizio');
 
@@ -172,7 +167,6 @@ async function init() {
   renderMarkerDropdown();
   renderMobileMarkerItems();
 
-  // Carica preferenza ordinamento interno (retrocompatibile con 'inserimento')
   try {
     let saved = localStorage.getItem('ordinamentoInterno');
     if (saved === 'inserimento') saved = 'inserimento-fondo';
@@ -228,7 +222,6 @@ async function init() {
   ordinaCatalogo();
   saveLocal();
 
-  // Controlla se l'URL contiene #scheda=<id> (link condiviso)
   const sharedId = getSharedSchedaIdFromUrl();
   if (sharedId !== null) {
     const s = schede.find(x => String(x.id) === String(sharedId));
@@ -681,6 +674,108 @@ function chiudiPopupEsercizio() {
     _popupEscHandler = null;
   }
   const overlay = document.getElementById('popupEsercizioOverlay');
+  if (overlay) overlay.remove();
+}
+
+// ============================================
+// POPUP NOTA (mobile) — modifica nota grande
+// ============================================
+let _popupNotaEscHandler = null;
+
+function apriPopupNota(event, i, r) {
+  if (currentMode === 'read') return;
+  event.stopPropagation();
+
+  const s = getS();
+  if (!s || !s.blocchi[i]) return;
+
+  const valoreAttuale = (s.blocchi[i].note && s.blocchi[i].note[r]) || '';
+
+  chiudiPopupNota();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'popupNotaOverlay';
+  overlay.className = 'popup-nota-overlay';
+
+  const box = document.createElement('div');
+  box.className = 'popup-nota-box';
+
+  const titolo = document.createElement('div');
+  titolo.className = 'popup-nota-titolo';
+  titolo.textContent = 'Nota';
+  box.appendChild(titolo);
+
+  const ta = document.createElement('textarea');
+  ta.id = 'popupNotaTextarea';
+  ta.className = 'popup-nota-textarea';
+  ta.value = valoreAttuale;
+  ta.placeholder = 'Scrivi una nota...';
+  ta.rows = 6;
+  box.appendChild(ta);
+
+  const actions = document.createElement('div');
+  actions.className = 'popup-nota-actions';
+
+  const btnAnnulla = document.createElement('button');
+  btnAnnulla.className = 'popup-nota-btn popup-nota-btn-annulla';
+  btnAnnulla.textContent = 'Annulla';
+  btnAnnulla.onclick = (e) => {
+    e.stopPropagation();
+    chiudiPopupNota();
+  };
+  actions.appendChild(btnAnnulla);
+
+  const btnSalva = document.createElement('button');
+  btnSalva.className = 'popup-nota-btn popup-nota-btn-salva';
+  btnSalva.textContent = 'Salva';
+  btnSalva.onclick = (e) => {
+    e.stopPropagation();
+    salvaNotaPopup(i, r);
+  };
+  actions.appendChild(btnSalva);
+
+  box.appendChild(actions);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+
+  // Focus automatico sulla textarea
+  setTimeout(() => { ta.focus(); }, 50);
+
+  // Click sullo sfondo chiude (senza salvare)
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) chiudiPopupNota();
+  });
+
+  // ESC chiude (senza salvare)
+  _popupNotaEscHandler = (e) => {
+    if (e.key === 'Escape') chiudiPopupNota();
+  };
+  document.addEventListener('keydown', _popupNotaEscHandler);
+}
+
+function salvaNotaPopup(i, r) {
+  const ta = document.getElementById('popupNotaTextarea');
+  if (!ta) { chiudiPopupNota(); return; }
+
+  const s = getS();
+  if (!s || !s.blocchi[i]) { chiudiPopupNota(); return; }
+
+  if (!s.blocchi[i].note) s.blocchi[i].note = [];
+  s.blocchi[i].note[r] = ta.value;
+
+  saveLocal();
+  chiudiPopupNota();
+
+  // Ri-renderizza la scheda per aggiornare title e input
+  renderScheda();
+}
+
+function chiudiPopupNota() {
+  if (_popupNotaEscHandler) {
+    document.removeEventListener('keydown', _popupNotaEscHandler);
+    _popupNotaEscHandler = null;
+  }
+  const overlay = document.getElementById('popupNotaOverlay');
   if (overlay) overlay.remove();
 }
 
@@ -1156,6 +1251,7 @@ function renderScheda() {
 function renderBlocco(b, i, isEditMode, isTrainMode) {
   const canEdit = isEditMode || isTrainMode;
   const showActions = isEditMode;
+  const isMobile = window.matchMedia('(max-width: 900px)').matches;
 
   if (b.type === "marker") {
     return `<tr>
@@ -1264,13 +1360,34 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
          </td>
       `;
 
-      rows += `
-        <td class="col-note">
-          <input value="${escapeHtml(note[r] || '')}" data-field="note" data-index="${i}" data-row="${r}"
-          ${currentMode === 'read' ? 'disabled' : ''}
-          oninput="updateArrayField(${i}, 'note', ${r}, this.value)">
-         </td>
-      `;
+      // Cella NOTE: su desktop input normale + title (tooltip); su mobile readonly + popup
+      const notaValore = note[r] || '';
+      const titleAttr = notaValore ? ` title="${escapeHtml(notaValore)}"` : '';
+      const noteDisabled = currentMode === 'read';
+
+      if (isMobile && !noteDisabled) {
+        // Mobile: readonly + click apre popup
+        rows += `
+          <td class="col-note">
+            <input value="${escapeHtml(notaValore)}"${titleAttr}
+              data-field="note" data-index="${i}" data-row="${r}"
+              readonly
+              onclick="apriPopupNota(event, ${i}, ${r})"
+              style="cursor:pointer;"
+              class="note-mobile-input">
+           </td>
+        `;
+      } else {
+        // Desktop (o mobile in read): input normale
+        rows += `
+          <td class="col-note">
+            <input value="${escapeHtml(notaValore)}"${titleAttr}
+              data-field="note" data-index="${i}" data-row="${r}"
+              ${noteDisabled ? 'disabled' : ''}
+              oninput="updateArrayField(${i}, 'note', ${r}, this.value)">
+           </td>
+        `;
+      }
 
       if (r === 0) {
         rows += `<td rowspan="${numRows}" class="actions">`;
@@ -1335,32 +1452,25 @@ function apriMenuRec(event, i) {
 
   document.body.appendChild(menu);
 
-  // Posizionamento intelligente: prima sotto, poi sopra se non c'è spazio
   const rect = el.getBoundingClientRect();
   menu.style.position = 'fixed';
   menu.style.left = '0px';
   menu.style.top = '0px';
 
-  // Misura il menu dopo che è nel DOM (offsetWidth/Height funzionano)
   const menuW = menu.offsetWidth;
   const menuH = menu.offsetHeight;
   const gap = 4;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
-  // Preferenza: sotto il campo
   let top = rect.bottom + gap;
-  // Se sotto non c'è spazio, apri sopra
   if (top + menuH > vh - 8) {
     top = rect.top - menuH - gap;
   }
-  // Se anche sopra non c'è spazio (menu enorme), clamp dentro viewport
   if (top < 8) top = 8;
   if (top + menuH > vh - 8) top = vh - menuH - 8;
 
-  // Orizzontale: prova ad allineare a sinistra del campo
   let left = rect.left;
-  // Se esce a destra, sposta a sinistra
   if (left + menuW > vw - 8) {
     left = vw - menuW - 8;
   }
