@@ -1881,3 +1881,74 @@ fieldset .muscolo-check-label {
 .note-mobile-input:focus {
   outline: none;
 }
+/* ============================================
+   CELLA NOTE CLICCABILE SU MOBILE (non-edit)
+   ============================================ */
+input.nota-cliccabile {
+  cursor: pointer;
+  /* su mobile l'input readonly è comunque leggibile ma cliccabile */
+}
+
+input.nota-cliccabile:focus {
+  outline: none;
+}
+
+/* ============================================
+   POPUP NOTA (solo mobile, modalità Allenamento/Lettura)
+   ============================================ */
+.popup-nota-box {
+  position: relative;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 16px;
+  max-width: 92vw;
+  width: 480px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+  animation: popupZoomIn 0.18s ease-out;
+  color: var(--text-light);
+  box-sizing: border-box;
+}
+
+.popup-nota-titolo {
+  font-size: 13px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #8899bb;
+  margin-bottom: 10px;
+  padding-right: 30px; /* spazio per la X */
+}
+
+.popup-nota-testo {
+  width: 100%;
+  min-height: 120px;
+  max-height: 60vh;
+  box-sizing: border-box;
+  background: var(--bg-button);
+  color: var(--text-light);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.popup-nota-testo:focus {
+  outline: 2px solid var(--mode-active-bg);
+}
+
+@media (max-width: 900px) {
+  .popup-nota-box {
+    width: 92vw;
+    padding: 14px;
+  }
+  .popup-nota-testo {
+    font-size: 16px; /* evita zoom iOS */
+    min-height: 140px;
+  }
+}

@@ -33,6 +33,10 @@ function escapeHtml(text) {
     .replace(/'/g, '&#039;');
 }
 
+function isMobile() {
+  return window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+}
+
 function getTextColorForBg(bg) {
   if (!bg || bg[0] !== '#') return '#fff';
   const c = bg.replace('#', '');
@@ -678,102 +682,70 @@ function chiudiPopupEsercizio() {
 }
 
 // ============================================
-// POPUP NOTA (mobile) — modifica nota grande
+// POPUP NOTA (solo mobile, modalità Allenamento/Lettura)
 // ============================================
-let _popupNotaEscHandler = null;
+let _notaEscHandler = null;
 
 function apriPopupNota(event, i, r) {
-  if (currentMode === 'read') return;
-  event.stopPropagation();
+  if (event) event.stopPropagation();
 
   const s = getS();
   if (!s || !s.blocchi[i]) return;
 
-  const valoreAttuale = (s.blocchi[i].note && s.blocchi[i].note[r]) || '';
+  const noteArr = s.blocchi[i].note || [];
+  const testo = (noteArr[r] || '').trim();
 
   chiudiPopupNota();
 
   const overlay = document.createElement('div');
   overlay.id = 'popupNotaOverlay';
-  overlay.className = 'popup-nota-overlay';
+  overlay.className = 'popup-overlay';
 
   const box = document.createElement('div');
   box.className = 'popup-nota-box';
 
+  // X in alto a destra
+  const btnClose = document.createElement('button');
+  btnClose.className = 'popup-close';
+  btnClose.innerHTML = '✕';
+  btnClose.setAttribute('aria-label', 'Chiudi');
+  btnClose.onclick = (e) => {
+    e.stopPropagation();
+    chiudiPopupNota();
+  };
+  box.appendChild(btnClose);
+
+  // Titolo
   const titolo = document.createElement('div');
   titolo.className = 'popup-nota-titolo';
   titolo.textContent = 'Nota';
   box.appendChild(titolo);
 
+  // Textarea readonly con il contenuto
   const ta = document.createElement('textarea');
-  ta.id = 'popupNotaTextarea';
-  ta.className = 'popup-nota-textarea';
-  ta.value = valoreAttuale;
-  ta.placeholder = 'Scrivi una nota...';
+  ta.className = 'popup-nota-testo';
+  ta.readOnly = true;
+  ta.value = testo || '(nessuna nota)';
   ta.rows = 6;
   box.appendChild(ta);
 
-  const actions = document.createElement('div');
-  actions.className = 'popup-nota-actions';
-
-  const btnAnnulla = document.createElement('button');
-  btnAnnulla.className = 'popup-nota-btn popup-nota-btn-annulla';
-  btnAnnulla.textContent = 'Annulla';
-  btnAnnulla.onclick = (e) => {
-    e.stopPropagation();
-    chiudiPopupNota();
-  };
-  actions.appendChild(btnAnnulla);
-
-  const btnSalva = document.createElement('button');
-  btnSalva.className = 'popup-nota-btn popup-nota-btn-salva';
-  btnSalva.textContent = 'Salva';
-  btnSalva.onclick = (e) => {
-    e.stopPropagation();
-    salvaNotaPopup(i, r);
-  };
-  actions.appendChild(btnSalva);
-
-  box.appendChild(actions);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
 
-  // Focus automatico sulla textarea
-  setTimeout(() => { ta.focus(); }, 50);
-
-  // Click sullo sfondo chiude (senza salvare)
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) chiudiPopupNota();
   });
 
-  // ESC chiude (senza salvare)
-  _popupNotaEscHandler = (e) => {
+  _notaEscHandler = (e) => {
     if (e.key === 'Escape') chiudiPopupNota();
   };
-  document.addEventListener('keydown', _popupNotaEscHandler);
-}
-
-function salvaNotaPopup(i, r) {
-  const ta = document.getElementById('popupNotaTextarea');
-  if (!ta) { chiudiPopupNota(); return; }
-
-  const s = getS();
-  if (!s || !s.blocchi[i]) { chiudiPopupNota(); return; }
-
-  if (!s.blocchi[i].note) s.blocchi[i].note = [];
-  s.blocchi[i].note[r] = ta.value;
-
-  saveLocal();
-  chiudiPopupNota();
-
-  // Ri-renderizza la scheda per aggiornare title e input
-  renderScheda();
+  document.addEventListener('keydown', _notaEscHandler);
 }
 
 function chiudiPopupNota() {
-  if (_popupNotaEscHandler) {
-    document.removeEventListener('keydown', _popupNotaEscHandler);
-    _popupNotaEscHandler = null;
+  if (_notaEscHandler) {
+    document.removeEventListener('keydown', _notaEscHandler);
+    _notaEscHandler = null;
   }
   const overlay = document.getElementById('popupNotaOverlay');
   if (overlay) overlay.remove();
@@ -1251,7 +1223,6 @@ function renderScheda() {
 function renderBlocco(b, i, isEditMode, isTrainMode) {
   const canEdit = isEditMode || isTrainMode;
   const showActions = isEditMode;
-  const isMobile = window.matchMedia('(max-width: 900px)').matches;
 
   if (b.type === "marker") {
     return `<tr>
@@ -1288,6 +1259,10 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
     const numRows = b.rows || 1;
     const isCatalogExercise = !!b.esercizioId;
     const fotoThumb = getFotoBloccoEsercizio(b);
+
+    // Determina se la cella nota è cliccabile (mobile + non edit)
+    const mobile = isMobile();
+    const notaCliccabile = mobile && currentMode !== 'edit';
 
     for (let r = 0; r < numRows; r++) {
       rows += `<tr>`;
@@ -1360,31 +1335,27 @@ function renderBlocco(b, i, isEditMode, isTrainMode) {
          </td>
       `;
 
-      // Cella NOTE: su desktop input normale + title (tooltip); su mobile readonly + popup
-      const notaValore = note[r] || '';
-      const titleAttr = notaValore ? ` title="${escapeHtml(notaValore)}"` : '';
-      const noteDisabled = currentMode === 'read';
+      // CELLA NOTE: title sempre, popup su mobile se non edit
+      const notaVal = note[r] || '';
+      const notaTitle = notaVal ? ` title="${escapeHtml(notaVal)}"` : '';
 
-      if (isMobile && !noteDisabled) {
-        // Mobile: readonly + click apre popup
+      if (notaCliccabile) {
         rows += `
           <td class="col-note">
-            <input value="${escapeHtml(notaValore)}"${titleAttr}
-              data-field="note" data-index="${i}" data-row="${r}"
-              readonly
-              onclick="apriPopupNota(event, ${i}, ${r})"
-              style="cursor:pointer;"
-              class="note-mobile-input">
+            <input value="${escapeHtml(notaVal)}" data-field="note" data-index="${i}" data-row="${r}"
+            readonly
+            class="nota-cliccabile"
+            ${notaTitle}
+            onclick="apriPopupNota(event, ${i}, ${r})">
            </td>
         `;
       } else {
-        // Desktop (o mobile in read): input normale
         rows += `
           <td class="col-note">
-            <input value="${escapeHtml(notaValore)}"${titleAttr}
-              data-field="note" data-index="${i}" data-row="${r}"
-              ${noteDisabled ? 'disabled' : ''}
-              oninput="updateArrayField(${i}, 'note', ${r}, this.value)">
+            <input value="${escapeHtml(notaVal)}" data-field="note" data-index="${i}" data-row="${r}"
+            ${currentMode === 'read' ? 'disabled' : ''}
+            ${notaTitle}
+            oninput="updateArrayField(${i}, 'note', ${r}, this.value)">
            </td>
         `;
       }
