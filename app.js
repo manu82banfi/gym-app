@@ -148,14 +148,9 @@ function ripristinaFocusRicerca(opzioni) {
   const el = document.getElementById('searchEsercizi');
   if (!el) return;
 
-  // Su mobile: focus solo se prima era focused (l'utente sta digitando)
-  // Su desktop: focus sempre (autofocus all'apertura + mantenimento)
   const daFocalizzare = mobile ? _searchWasFocused : true;
   if (!daFocalizzare) return;
 
-  // Evita di rubare il focus se l'utente ha già cliccato altrove
-  // (es. ha cliccato su una card). Controlliamo che il focus sia
-  // ancora "libero" (body o nessun elemento attivo particolare).
   const attivo = document.activeElement;
   const puoFocalizzare = !attivo ||
     attivo === document.body ||
@@ -171,7 +166,6 @@ function ripristinaFocusRicerca(opzioni) {
     try {
       el.setSelectionRange(_searchSelectionStart, _searchSelectionEnd);
     } catch (e) {
-      // fallback: cursore in fondo
       const len = el.value.length;
       el.setSelectionRange(len, len);
     }
@@ -194,7 +188,6 @@ function setFiltroTesto(v) {
     renderEsercizi();
   }
 
-  // Ripristina focus e cursore dopo il render
   setTimeout(() => ripristinaFocusRicerca({ force: true }), 0);
 }
 
@@ -610,7 +603,6 @@ function renderEsercizi() {
 
   aggiornaAltezzaHeader();
 
-  // Autofocus su desktop, nessun autofocus su mobile
   if (!isMobile()) {
     setTimeout(() => {
       const el = document.getElementById('searchEsercizi');
@@ -1046,7 +1038,7 @@ function anteprimaFoto(event, tipo) {
   reader.readAsDataURL(file);
 }
 
-function salvaEsercizio(event) {
+async function salvaEsercizio(event) {
   event.preventDefault();
   if (currentMode !== 'edit') return;
 
@@ -1084,7 +1076,7 @@ function salvaEsercizio(event) {
     ex.videoUrl = videoUrl;
     ordinaCatalogo();
     saveLocal();
-    alert('✅ Esercizio aggiornato');
+    await salvaCloud();
     renderDettaglioEsercizio(ex.id);
   } else {
     const baseId = nome.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'esercizio';
@@ -1101,18 +1093,19 @@ function salvaEsercizio(event) {
     });
     ordinaCatalogo();
     saveLocal();
-    alert('✅ Esercizio creato');
+    await salvaCloud();
     renderEsercizi();
   }
 }
 
-function eliminaEsercizio(id) {
+async function eliminaEsercizio(id) {
   if (currentMode !== 'edit') return;
   if (!confirm('Eliminare questo esercizio?\nLe schede che lo usano mostreranno "[esercizio rimosso]".')) return;
 
   catalogo = catalogo.filter(e => e.id !== id);
   ordinaCatalogo();
   saveLocal();
+  await salvaCloud();
   renderEsercizi();
 }
 
@@ -1136,7 +1129,6 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
   window._selettoreNRighe = nRighe || 1;
 
   const filtro = muscoloFiltro || 'Tutti';
-  // IMPORTANTE: aggiorna filtroMuscolo globale così setFiltroTesto lo riusa
   filtroMuscolo = filtro;
 
   const listaFiltrata = filtraEsercizi();
@@ -1187,7 +1179,6 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
 
   aggiornaAltezzaHeader();
 
-  // Autofocus su desktop, nessun autofocus su mobile
   if (!isMobile()) {
     setTimeout(() => {
       const el = document.getElementById('searchEsercizi');
