@@ -6,7 +6,10 @@ let currentMode = 'edit';
 let filtroMuscolo = 'Tutti';
 let filtroTesto = '';
 let esercizioInModifica = null;
-let ordinamentoInterno = 'az'; // 'az' | 'za' | 'inserimento-fondo' | 'inserimento-cima'
+let ordinamentoInterno = 'az';
+let _searchWasFocused = false;
+let _searchSelectionStart = null;
+let _searchSelectionEnd = null;
 
 // ============================================
 // CONFIGURAZIONE MARKER
@@ -122,23 +125,91 @@ function filtraEsercizi() {
   return lista;
 }
 
+function salvaStatoFocusRicerca() {
+  const el = document.getElementById('searchEsercizi');
+  _searchWasFocused = !!(el && document.activeElement === el);
+  if (_searchWasFocused) {
+    try {
+      _searchSelectionStart = el.selectionStart;
+      _searchSelectionEnd = el.selectionEnd;
+    } catch (e) {
+      _searchSelectionStart = null;
+      _searchSelectionEnd = null;
+    }
+  } else {
+    _searchSelectionStart = null;
+    _searchSelectionEnd = null;
+  }
+}
+
+function ripristinaFocusRicerca(opzioni) {
+  const opts = opzioni || {};
+  const mobile = isMobile();
+  const el = document.getElementById('searchEsercizi');
+  if (!el) return;
+
+  // Su mobile: focus solo se prima era focused (l'utente sta digitando)
+  // Su desktop: focus sempre (autofocus all'apertura + mantenimento)
+  const daFocalizzare = mobile ? _searchWasFocused : true;
+  if (!daFocalizzare) return;
+
+  // Evita di rubare il focus se l'utente ha già cliccato altrove
+  // (es. ha cliccato su una card). Controlliamo che il focus sia
+  // ancora "libero" (body o nessun elemento attivo particolare).
+  const attivo = document.activeElement;
+  const puoFocalizzare = !attivo ||
+    attivo === document.body ||
+    attivo === document.documentElement ||
+    attivo.id === 'searchEsercizi' ||
+    (opts.force === true);
+
+  if (!puoFocalizzare) return;
+
+  el.focus({ preventScroll: true });
+
+  if (_searchSelectionStart !== null && _searchSelectionEnd !== null) {
+    try {
+      el.setSelectionRange(_searchSelectionStart, _searchSelectionEnd);
+    } catch (e) {
+      // fallback: cursore in fondo
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+    }
+  } else {
+    const len = el.value.length;
+    el.setSelectionRange(len, len);
+  }
+}
+
 function setFiltroTesto(v) {
+  salvaStatoFocusRicerca();
   filtroTesto = v || '';
-  // Ri-renderizza la pagina corrente (Esercizi o selettore)
+
   const inSelettore = document.querySelector('.esercizi-header h2') &&
                       document.querySelector('.esercizi-header h2').textContent.includes('Seleziona esercizio');
   if (inSelettore) {
     const nRighe = window._selettoreNRighe || 1;
-    const filtro = filtroMuscolo || 'Tutti';
-    apriSelettoreEsercizio(nRighe, filtro);
+    apriSelettoreEsercizio(nRighe, filtroMuscolo || 'Tutti');
   } else {
     renderEsercizi();
   }
+
+  // Ripristina focus e cursore dopo il render
+  setTimeout(() => ripristinaFocusRicerca({ force: true }), 0);
 }
 
 function azzeraFiltroTesto() {
+  salvaStatoFocusRicerca();
   filtroTesto = '';
-  setFiltroTesto('');
+  const inSelettore = document.querySelector('.esercizi-header h2') &&
+                      document.querySelector('.esercizi-header h2').textContent.includes('Seleziona esercizio');
+  if (inSelettore) {
+    const nRighe = window._selettoreNRighe || 1;
+    apriSelettoreEsercizio(nRighe, filtroMuscolo || 'Tutti');
+  } else {
+    renderEsercizi();
+  }
+  setTimeout(() => ripristinaFocusRicerca({ force: true }), 0);
 }
 
 // ============================================
@@ -169,8 +240,7 @@ function ciclaOrdinamentoInterno() {
 
   if (inSelettore) {
     const nRighe = window._selettoreNRighe || 1;
-    const filtro = filtroMuscolo || 'Tutti';
-    apriSelettoreEsercizio(nRighe, filtro);
+    apriSelettoreEsercizio(nRighe, filtroMuscolo || 'Tutti');
   } else if (attiva && document.querySelector('.container')) {
     renderScheda();
   } else {
@@ -272,7 +342,6 @@ async function init() {
   ordinaCatalogo();
   saveLocal();
 
-  // Avvia il calcolo dinamico dell'altezza header
   aggiornaAltezzaHeader();
   window.addEventListener('resize', aggiornaAltezzaHeader);
   if (window.ResizeObserver) {
@@ -540,6 +609,18 @@ function renderEsercizi() {
   `;
 
   aggiornaAltezzaHeader();
+
+  // Autofocus su desktop, nessun autofocus su mobile
+  if (!isMobile()) {
+    setTimeout(() => {
+      const el = document.getElementById('searchEsercizi');
+      if (el) {
+        el.focus({ preventScroll: true });
+        const len = el.value.length;
+        try { el.setSelectionRange(len, len); } catch (e) {}
+      }
+    }, 0);
+  }
 }
 
 function setFiltroMuscolo(m) {
@@ -1055,6 +1136,8 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
   window._selettoreNRighe = nRighe || 1;
 
   const filtro = muscoloFiltro || 'Tutti';
+  // IMPORTANTE: aggiorna filtroMuscolo globale così setFiltroTesto lo riusa
+  filtroMuscolo = filtro;
 
   const listaFiltrata = filtraEsercizi();
 
@@ -1103,6 +1186,18 @@ function apriSelettoreEsercizio(nRighe, muscoloFiltro) {
   `;
 
   aggiornaAltezzaHeader();
+
+  // Autofocus su desktop, nessun autofocus su mobile
+  if (!isMobile()) {
+    setTimeout(() => {
+      const el = document.getElementById('searchEsercizi');
+      if (el) {
+        el.focus({ preventScroll: true });
+        const len = el.value.length;
+        try { el.setSelectionRange(len, len); } catch (e) {}
+      }
+    }, 0);
+  }
 }
 
 function renderEsercizioCardSelezionabile(e, nRighe) {
@@ -1601,6 +1696,7 @@ function addExercise(n) {
   if (dropdown) dropdown.classList.add('hidden');
 
   const muscoloMarker = getMarkerMuscoloPrimaDi(s.blocchi.length);
+  filtroTesto = '';
   apriSelettoreEsercizio(n, muscoloMarker || 'Tutti');
 }
 
