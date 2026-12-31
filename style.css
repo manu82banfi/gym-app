@@ -1952,3 +1952,102 @@ input.nota-cliccabile:focus {
     min-height: 140px;
   }
 }
+/* ============================================
+   HEADER DESKTOP: 3 COLONNE × 2 RIGHE
+   (override della regola esistente a 2 colonne)
+   ============================================ */
+.desktop-header .main-buttons {
+  grid-template-columns: repeat(3, auto) !important;
+}
+
+/* ============================================
+   BOX DI RICERCA NELLA PAGINA ESERCIZI
+   ============================================ */
+.search-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-width: 180px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 8px 34px 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background: var(--bg-button);
+  color: var(--text-light);
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+  box-sizing: border-box;
+}
+
+.search-input::placeholder {
+  color: #8899bb;
+}
+
+.search-input:focus {
+  border-color: var(--mode-active-bg);
+  background: var(--bg-button-hover);
+}
+
+/* Rimuove l'icona nativa della X su input type=search */
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #8899bb;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+
+.search-clear:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+/* Header esercizi: il box di ricerca si adatta bene tra titolo e pulsante */
+.esercizi-header {
+  flex-wrap: wrap;
+}
+
+.esercizi-header h2 {
+  flex: 0 0 auto;
+}
+
+.esercizi-header .search-box {
+  flex: 1 1 220px;
+}
+
+@media (max-width: 900px) {
+  .search-box {
+    max-width: none;
+    flex: 1 1 100%;
+    order: 3; /* sotto al titolo */
+  }
+  .search-input {
+    font-size: 16px; /* evita zoom iOS */
+    padding: 7px 32px 7px 10px;
+  }
+}
